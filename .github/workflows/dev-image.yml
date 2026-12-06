@@ -1,0 +1,111 @@
+name: Dev image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_image_rebuild:
+        description: Rebuild and push even if the deps tag already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.select.outputs.image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve image reference
+        id: select
+        run: |
+          set -euo pipefail
+          owner_lc="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          image="$(./docker/image-tag.sh "${owner_lc}")"
+          reg="${{ env.REGISTRY }}/${owner_lc}/kestrel-nav-dev"
+          {
+            echo "image=${image}"
+            echo "cache_ref=${reg}:buildcache"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Check dependency image
+        id: image
+        env:
+          IMAGE: ${{ steps.select.outputs.image }}
+        run: |
+          set -euo pipefail
+          if [ '${{ github.event_name == 'workflow_dispatch' && inputs.force_image_rebuild == true }}' != 'true' ] &&
+            docker buildx imagetools inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "rebuild=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "rebuild=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Free disk space
+        if: steps.image.outputs.rebuild == 'true'
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - name: Build and push dev image
+        if: steps.image.outputs.rebuild == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/dev.Dockerfile
+          push: true
+          tags: ${{ steps.select.outputs.image }}
+          cache-from: type=registry,ref=${{ steps.select.outputs.cache_ref }}
+          cache-to: type=registry,ref=${{ steps.select.outputs.cache_ref }},mode=max
+
+      - name: Acceptance
+        env:
+          IMAGE: ${{ steps.select.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker pull "${IMAGE}"
+          docker run --rm \
+            --cap-add=SYS_NICE --cap-add=IPC_LOCK \
+            "${IMAGE}" bash -lc '
+              set -euo pipefail
+              g++ --version | head -1 | grep -E "14\.2"
+              conan --version | grep -E "2\.34\."
+              rustc --version
+              clang-18 --version | head -1
+              command -v MicroXRCEAgent
+              ros2 pkg prefix rmw_zenoh_cpp
+              ros2 pkg prefix foxglove_bridge
+              python3 -c "import mcap, numpy"
+              test "$(git -C /opt/PX4-Autopilot rev-parse HEAD)" = d6f12ad1c4f70ad3230afd7d86e971421e02fef4
+              test "$(git -C /opt/px4_ros2/src/px4_msgs rev-parse --abbrev-ref HEAD)" = release/1.17
+              ros2 doctor
+              gz sim -s -r -v 1 --iterations 5 empty.sdf
+            '

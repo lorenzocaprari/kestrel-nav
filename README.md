@@ -8,7 +8,7 @@ This repository is the Kestrel Nav monorepo (kestrel_core, kestrel_ros, kestrel_
 
 ## Status
 
-V0 foundations. Development targets Ubuntu 24.04 + ROS 2 Jazzy + Gazebo Harmonic + PX4 v1.17.0 in Docker (CPU only on the laptop).
+V0 foundations. Development targets Ubuntu 24.04 + ROS 2 Jazzy + Gazebo Harmonic + PX4 v1.17.0 in Docker (CPU only on the laptop). The image is [`docker/dev.Dockerfile`](docker/dev.Dockerfile); build and run notes are in [`docker/README.md`](docker/README.md).
 
 ## License
 
