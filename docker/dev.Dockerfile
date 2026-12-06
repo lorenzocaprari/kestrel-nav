@@ -74,16 +74,17 @@ RUN PIP_CONSTRAINT=/tmp/px4-python-constraints.txt \
     && rm -f /tmp/px4-python-constraints.txt \
     && rm -rf /var/lib/apt/lists/*
 
-# Compile SITL and the Gazebo Harmonic plugins. Do not invoke gz_* targets:
-# those custom targets launch the simulator.
+# Compile SITL and the in-tree Gazebo plugins. The ExternalProject target `gz`
+# configures Tools/simulation/gz, which has no CMakeLists.txt at v1.17.0.
+# gz_* airframe targets launch the simulator, so they are not used here.
 RUN cmake -S /opt/PX4-Autopilot -B /opt/PX4-Autopilot/build/px4_sitl_default \
         -G Ninja -DCONFIG=px4_sitl_default -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     && cmake --build /opt/PX4-Autopilot/build/px4_sitl_default --target px4 \
-    && cmake --build /opt/PX4-Autopilot/build/px4_sitl_default --target gz \
+    && cmake --build /opt/PX4-Autopilot/build/px4_sitl_default --target px4_gz_plugins \
     && ln -sfn /opt/PX4-Autopilot/build/px4_sitl_default/bin/px4 /usr/local/bin/px4
 
 # Micro XRCE-DDS Agent 2.4.3 (tag v2.4.3).
-RUN git clone --branch "v${XRCE_AGENT_TAG}" --depth 1 --recursive \
+RUN git clone --branch "${XRCE_AGENT_TAG}" --depth 1 --recursive \
         https://github.com/eProsima/Micro-XRCE-DDS-Agent.git /tmp/Micro-XRCE-DDS-Agent \
     && cmake -S /tmp/Micro-XRCE-DDS-Agent -B /tmp/Micro-XRCE-DDS-Agent/build \
         -G Ninja -DCMAKE_BUILD_TYPE=Release -DUAGENT_BUILD_TESTS=OFF \

@@ -29,11 +29,22 @@ docker build -f docker/dev.Dockerfile -t kestrel-nav:dev .
 
 Headless is the default (`HEADLESS=1`). Host rendering on this laptop is llvmpipe, so do not expect a Gazebo GUI.
 
+Stored image:
+
 ```sh
 docker run --rm -it \
   --cap-add=SYS_NICE --cap-add=IPC_LOCK \
   -v "$PWD":/workspace \
   "$(./docker/image-tag.sh)"
+```
+
+Image just built locally:
+
+```sh
+docker run --rm -it \
+  --cap-add=SYS_NICE --cap-add=IPC_LOCK \
+  -v "$PWD":/workspace \
+  kestrel-nav:dev
 ```
 
 `SYS_NICE` and `IPC_LOCK` let `SCHED_FIFO` and `mlockall` code start. WSL2 and Docker are not PREEMPT_RT; this is a structure check, not a latency result.

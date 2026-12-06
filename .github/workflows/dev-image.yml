@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dev-image-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   REGISTRY: ghcr.io
 
@@ -66,6 +70,14 @@ jobs:
           else
             echo "rebuild=true" >> "${GITHUB_OUTPUT}"
           fi
+          # Fork pull requests get a read-only token. Build and test locally;
+          # do not push the image or the registry cache.
+          publish=true
+          if [ "${{ github.event_name }}" = "pull_request" ] &&
+            [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            publish=false
+          fi
+          echo "publish=${publish}" >> "${GITHUB_OUTPUT}"
 
       - name: Free disk space
         if: steps.image.outputs.rebuild == 'true'
@@ -75,26 +87,37 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
-      - name: Build and push dev image
+      - name: Build dev image
         if: steps.image.outputs.rebuild == 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/dev.Dockerfile
-          push: true
-          tags: ${{ steps.select.outputs.image }}
-          cache-from: type=registry,ref=${{ steps.select.outputs.cache_ref }}
-          cache-to: type=registry,ref=${{ steps.select.outputs.cache_ref }},mode=max
+        env:
+          CACHE_REF: ${{ steps.select.outputs.cache_ref }}
+          PUBLISH: ${{ steps.image.outputs.publish }}
+        run: |
+          set -euo pipefail
+          args=(docker buildx build --load -f docker/dev.Dockerfile -t kestrel-nav:dev .)
+          if [ "${PUBLISH}" = "true" ]; then
+            args=(docker buildx build --load
+              --cache-from "type=registry,ref=${CACHE_REF}"
+              --cache-to "type=registry,ref=${CACHE_REF},mode=max"
+              -f docker/dev.Dockerfile -t kestrel-nav:dev .)
+          fi
+          "${args[@]}"
 
       - name: Acceptance
         env:
           IMAGE: ${{ steps.select.outputs.image }}
+          REBUILD: ${{ steps.image.outputs.rebuild }}
         run: |
           set -euo pipefail
-          docker pull "${IMAGE}"
+          if [ "${REBUILD}" = "true" ]; then
+            run_image=kestrel-nav:dev
+          else
+            docker pull "${IMAGE}"
+            run_image="${IMAGE}"
+          fi
           docker run --rm \
             --cap-add=SYS_NICE --cap-add=IPC_LOCK \
-            "${IMAGE}" bash -lc '
+            "${run_image}" bash -lc '
               set -euo pipefail
               g++ --version | head -1 | grep -E "14\.2"
               conan --version | grep -E "2\.34\."
@@ -109,3 +132,12 @@ jobs:
               ros2 doctor
               gz sim -s -r -v 1 --iterations 5 empty.sdf
             '
+
+      - name: Push dev image
+        if: steps.image.outputs.rebuild == 'true' && steps.image.outputs.publish == 'true'
+        env:
+          IMAGE: ${{ steps.select.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker tag kestrel-nav:dev "${IMAGE}"
+          docker push "${IMAGE}"
