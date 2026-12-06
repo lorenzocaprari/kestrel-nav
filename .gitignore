@@ -1,0 +1,58 @@
+# Build
+build/
+install/
+log/
+cmake-build-*/
+out/
+.cache/
+.ccache/
+*.o
+*.a
+*.so
+*.dylib
+
+# Conan / CMake
+CMakeUserPresets.json
+conan/tmp/
+graph_info.json
+
+# ROS / colcon
+COLCON_IGNORE
+
+# Rust
+target/
+**/Cargo.lock.bak
+
+# Python / eval
+.venv/
+__pycache__/
+*.pyc
+.pixi/
+.uv/
+.python-version
+
+# Datasets, logs, weights (never commit)
+**/*.mcap
+**/datasets/
+**/data/euroc/
+**/data/tumvi/
+**/*.bag
+**/*.db3
+models/weights/
+*.onnx
+*.engine
+*.pt
+*.pth
+*.bin
+*.param
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Docker local
+.dockerignore.local
