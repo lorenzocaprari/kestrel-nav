@@ -1,0 +1,6 @@
+.git
+**/.git
+build
+install
+log
+**/*.mcap
