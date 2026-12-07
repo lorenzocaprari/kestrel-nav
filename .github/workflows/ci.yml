@@ -136,9 +136,10 @@ jobs:
           ctest --preset "${{ matrix.cmake_preset }}" --output-on-failure
 
   lint:
-    # Reuse the gcc Conan cache after the first cpp cell finishes.
+    # Run after the cpp matrix so Conan cache is warm and disk is not shared
+    # with four --build=missing graphs. Still run if a sanitizer cell failed.
     needs: [image, cpp]
-    if: ${{ !cancelled() }}
+    if: ${{ always() && needs.image.result == 'success' && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
