@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    drone_namespace: d1
+    frame_prefix: d1/
