@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Fail if kestrel_core includes or depends on ROS / PX4 (ADR 0002)."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "kestrel_core"
+
+INCLUDE_RE = re.compile(
+    r"""\#\s*include\s*[<"](?:
+        rclcpp(?:_|/)|
+        rcl(?:_|/)|
+        rcutils(?:_|/)|
+        rmw_|
+        rosidl_|
+        sensor_msgs/|
+        std_msgs/|
+        geometry_msgs/|
+        nav_msgs/|
+        builtin_interfaces/|
+        tf2(?:_|/)|
+        px4_msgs/|
+        px4_|
+        ament_
+    )""",
+    re.IGNORECASE | re.VERBOSE,
+)
+
+CMAKE_RE = re.compile(
+    r"\b(?:rclcpp\w*|rcl_\w*|rcutils\w*|rmw_\w*|rosidl_\w*|ament_\w*|"
+    r"px4_msgs|sensor_msgs|std_msgs|geometry_msgs|nav_msgs|tf2\w*)\b"
+)
+
+SOURCE_SUFFIXES = {".hpp", ".h", ".hh", ".cpp", ".cc", ".cxx", ".c"}
+
+
+def _target_link_block(cmake_text: str, target: str) -> str | None:
+    marker = f"target_link_libraries({target}"
+    start = cmake_text.find(marker)
+    if start < 0:
+        return None
+    depth = 0
+    for index, char in enumerate(cmake_text[start:], start=start):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return cmake_text[start : index + 1]
+    return None
+
+
+def main() -> int:
+    if not CORE.is_dir():
+        print(f"error: missing {CORE}", file=sys.stderr)
+        return 2
+
+    failures: list[str] = []
+    for path in sorted(CORE.rglob("*")):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        rel = path.relative_to(ROOT)
+        if path.suffix in SOURCE_SUFFIXES and INCLUDE_RE.search(text):
+            failures.append(f"{rel}: ROS/PX4 include")
+        if path.name == "CMakeLists.txt" and CMAKE_RE.search(text):
+            failures.append(f"{rel}: ROS/PX4 CMake dependency")
+
+    root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8", errors="replace")
+    core_link = _target_link_block(root_cmake, "kestrel_core")
+    if core_link and re.search(r"\b(?:rclcpp\w*|ament_\w*|px4_msgs)\b", core_link):
+        failures.append("CMakeLists.txt: kestrel_core links a ROS/PX4 target")
+
+    if failures:
+        print("no-ROS-in-core check failed (ADR 0002):", file=sys.stderr)
+        for item in failures:
+            print(f"  {item}", file=sys.stderr)
+        return 1
+
+    print("no-ROS-in-core: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

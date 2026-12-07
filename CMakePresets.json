@@ -17,7 +17,8 @@
         "CMAKE_CXX_STANDARD": "23",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "KESTREL_BUILD_TESTING": "ON",
-        "CMAKE_MAP_IMPORTED_CONFIG_DEBUG": "Release"
+        "CMAKE_MAP_IMPORTED_CONFIG_DEBUG": "Release",
+        "CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO": "Release"
       }
     },
     {
@@ -38,6 +39,16 @@
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_C_COMPILER": "gcc-14",
         "CMAKE_CXX_COMPILER": "g++-14"
+      }
+    },
+    {
+      "name": "clang-debug",
+      "displayName": "Debug (Clang 18)",
+      "inherits": "conan-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang-18",
+        "CMAKE_CXX_COMPILER": "clang++-18"
       }
     },
     {
@@ -83,6 +94,7 @@
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
+    { "name": "clang-debug", "configurePreset": "clang-debug" },
     { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
     { "name": "tsan", "configurePreset": "tsan" },
     { "name": "coverage", "configurePreset": "coverage" }
@@ -96,6 +108,11 @@
     {
       "name": "release",
       "configurePreset": "release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "clang-debug",
+      "configurePreset": "clang-debug",
       "output": { "outputOnFailure": true }
     },
     {

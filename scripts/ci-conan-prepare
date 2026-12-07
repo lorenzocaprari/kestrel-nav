@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Append conan-sources fallback once and export local recipes for CI/local use.
+set -euo pipefail
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+home="$(conan config home)"
+mkdir -p "${home}"
+conf="${home}/global.conf"
+if ! grep -q 'conan-sources' "${conf}" 2>/dev/null; then
+  cat conan/global.conf >> "${conf}"
+fi
+
+./scripts/conan-export-recipes
