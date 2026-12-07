@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Export local Conan recipes (pins not yet on ConanCenter) into the cache.
+set -euo pipefail
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+conan export conan/recipes/sophus/all --name=sophus --version=1.24.6
+conan export conan/recipes/gtsam/all --name=gtsam --version=4.3.0
+conan export conan/recipes/dbow3/all --name=dbow3 --version=0.0.1+1cc587b
