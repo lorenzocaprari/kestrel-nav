@@ -26,7 +26,8 @@ FORBIDDEN = re.compile(
     r"""
     SPDX-License-Identifier:\s*.*\b(?:AGPL|GPL)-\d
     |\bGNU\s+(Affero\s+)?General\s+Public\s+License\b
-    |\b(?:AGPL|GPL)-3\.0-only\b
+    |\b(?:AGPL|GPL)-\d+(?:\.\d+)?(?:-only|-or-later)?\b
+    |<\s*license\s*>\s*(?:AGPL|GPL)-
     """,
     re.IGNORECASE | re.VERBOSE,
 )
@@ -46,6 +47,7 @@ TEXT_SUFFIXES = {
     ".hpp",
     ".h",
     ".hh",
+    ".c",
     ".cpp",
     ".cc",
     ".cxx",
@@ -62,6 +64,22 @@ TEXT_SUFFIXES = {
     ".yml",
 }
 
+SPECIAL_NAMES = {
+    "license",
+    "licence",
+    "copying",
+    "copying.lesser",
+    "notice",
+}
+
+
+def _should_scan(path: Path) -> bool:
+    if "target" in path.parts:
+        return False
+    if path.suffix.lower() in TEXT_SUFFIXES:
+        return True
+    return path.name.lower() in SPECIAL_NAMES
+
 
 def main() -> int:
     failures: list[str] = []
@@ -70,10 +88,7 @@ def main() -> int:
         if not directory.is_dir():
             continue
         for path in sorted(directory.rglob("*")):
-            if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
-                continue
-            # Skip Rust build products if any slipped under the tree.
-            if "target" in path.parts:
+            if not path.is_file() or not _should_scan(path):
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             if FORBIDDEN.search(text):

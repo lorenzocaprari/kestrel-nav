@@ -1,6 +1,7 @@
 #include "kestrel_eval/version.hpp"
 
-namespace kestrel_eval {
+namespace kestrel_eval
+{
 
 char const* version() noexcept
 {

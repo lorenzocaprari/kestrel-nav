@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 env:
   REGISTRY: ghcr.io
   CARGO_TERM_COLOR: always
@@ -48,12 +52,26 @@ jobs:
           IMAGE: ${{ steps.select.outputs.image }}
         run: |
           set -euo pipefail
-          docker pull "${IMAGE}"
+          # When Dockerfile inputs change, prepare-image publishes a new tag
+          # concurrently. Retry until the manifest exists.
+          for attempt in $(seq 1 30); do
+            if docker pull "${IMAGE}"; then
+              exit 0
+            fi
+            echo "image not ready (attempt ${attempt}/30); waiting 20s"
+            sleep 20
+          done
+          echo "failed to pull ${IMAGE}" >&2
+          exit 1
 
   cpp:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      # Image installs rustup under /root; GHA sets HOME=/github/home in containers.
+      RUSTUP_HOME: /root/.rustup
+      CARGO_HOME: /root/.cargo
     strategy:
       fail-fast: false
       matrix:
@@ -85,7 +103,7 @@ jobs:
       - name: Cache Conan
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.conan2
+          path: /root/.conan2
           key: conan-${{ matrix.conan_profile }}-${{ hashFiles('conan.lock', 'conanfile.py', 'conan/recipes/**') }}
           restore-keys: |
             conan-${{ matrix.conan_profile }}-
@@ -111,6 +129,9 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      RUSTUP_HOME: /root/.rustup
+      CARGO_HOME: /root/.cargo
     container:
       image: ${{ needs.image.outputs.image }}
       credentials:
@@ -126,7 +147,7 @@ jobs:
       - name: Cache Conan
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.conan2
+          path: /root/.conan2
           key: conan-gcc-lint-${{ hashFiles('conan.lock', 'conanfile.py', 'conan/recipes/**') }}
           restore-keys: |
             conan-gcc-
@@ -167,6 +188,10 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      RUSTUP_HOME: /root/.rustup
+      CARGO_HOME: /root/.cargo
+      PATH: /root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     container:
       image: ${{ needs.image.outputs.image }}
       credentials:
@@ -183,9 +208,9 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin
+            /root/.cargo/registry
+            /root/.cargo/git
+            /root/.cargo/bin
             kestrel_guard/target
           key: cargo-${{ hashFiles('kestrel_guard/Cargo.lock', 'kestrel_guard/deny.toml') }}
 
@@ -220,11 +245,13 @@ jobs:
           persist-credentials: false
 
       - name: colcon build and test
-        shell: bash
         run: |
           set -euo pipefail
+          # ROS setup scripts are not nounset-safe.
+          set +u
           # shellcheck disable=SC1091
           source /opt/ros/jazzy/setup.bash
+          set -u
           colcon build --paths kestrel_msgs kestrel_ros kestrel_bringup
           colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup \
             --event-handlers console_direct+

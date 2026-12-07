@@ -1,6 +1,7 @@
 #include "kestrel_ros/version.hpp"
 
-namespace kestrel_ros {
+namespace kestrel_ros
+{
 
 char const* version() noexcept
 {

@@ -16,5 +16,5 @@ PointerAlignment: Left
 ReferenceAlignment: Left
 NamespaceIndentation: None
 FixNamespaceComments: true
-SortIncludes: CaseSensitive
-IncludeBlocks: Regroup
+SortIncludes: Never
+IncludeBlocks: Preserve

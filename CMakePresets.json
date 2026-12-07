@@ -17,7 +17,8 @@
         "CMAKE_CXX_STANDARD": "23",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "KESTREL_BUILD_TESTING": "ON",
-        "CMAKE_MAP_IMPORTED_CONFIG_DEBUG": "Release"
+        "CMAKE_MAP_IMPORTED_CONFIG_DEBUG": "Release",
+        "CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO": "Release"
       }
     },
     {

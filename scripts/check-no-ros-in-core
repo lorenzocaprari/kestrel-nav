@@ -12,18 +12,46 @@ CORE = ROOT / "kestrel_core"
 
 INCLUDE_RE = re.compile(
     r"""\#\s*include\s*[<"](?:
-        rclcpp/|rcl/|rcutils/|rmw_|rosidl_|
-        sensor_msgs/|std_msgs/|geometry_msgs/|nav_msgs/|builtin_interfaces/|
-        tf2|px4_msgs/|px4_|ament_
+        rclcpp(?:_|/)|
+        rcl(?:_|/)|
+        rcutils(?:_|/)|
+        rmw_|
+        rosidl_|
+        sensor_msgs/|
+        std_msgs/|
+        geometry_msgs/|
+        nav_msgs/|
+        builtin_interfaces/|
+        tf2(?:_|/)|
+        px4_msgs/|
+        px4_|
+        ament_
     )""",
     re.IGNORECASE | re.VERBOSE,
 )
 
 CMAKE_RE = re.compile(
-    r"\b(?:rclcpp|rcl_|rcutils|rmw_|rosidl_|ament_|px4_msgs|sensor_msgs|std_msgs)\b"
+    r"\b(?:rclcpp\w*|rcl_\w*|rcutils\w*|rmw_\w*|rosidl_\w*|ament_\w*|"
+    r"px4_msgs|sensor_msgs|std_msgs|geometry_msgs|nav_msgs|tf2\w*)\b"
 )
 
-SOURCE_SUFFIXES = {".hpp", ".h", ".hh", ".cpp", ".cc", ".cxx"}
+SOURCE_SUFFIXES = {".hpp", ".h", ".hh", ".cpp", ".cc", ".cxx", ".c"}
+
+
+def _target_link_block(cmake_text: str, target: str) -> str | None:
+    marker = f"target_link_libraries({target}"
+    start = cmake_text.find(marker)
+    if start < 0:
+        return None
+    depth = 0
+    for index, char in enumerate(cmake_text[start:], start=start):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return cmake_text[start : index + 1]
+    return None
 
 
 def main() -> int:
@@ -43,10 +71,8 @@ def main() -> int:
             failures.append(f"{rel}: ROS/PX4 CMake dependency")
 
     root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8", errors="replace")
-    if re.search(
-        r"target_link_libraries\(\s*kestrel_core[\s\S]*?\b(?:rclcpp|ament_|px4_msgs)\b",
-        root_cmake,
-    ):
+    core_link = _target_link_block(root_cmake, "kestrel_core")
+    if core_link and re.search(r"\b(?:rclcpp\w*|ament_\w*|px4_msgs)\b", core_link):
         failures.append("CMakeLists.txt: kestrel_core links a ROS/PX4 target")
 
     if failures:
