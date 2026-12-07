@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# No C++ modules in this tree; GCC 14+ would inject -fmodules-ts otherwise.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 option(KESTREL_BUILD_TESTING "Build Catch2 tests" ON)
 
@@ -15,13 +17,9 @@ find_package(Sophus REQUIRED CONFIG)
 find_package(Ceres REQUIRED CONFIG)
 find_package(GTSAM REQUIRED CONFIG)
 find_package(OpenCV REQUIRED CONFIG)
-# Optional until onnxruntime sources are fetchable on the build host.
-find_package(onnxruntime CONFIG)
+find_package(onnxruntime REQUIRED CONFIG)
 find_package(behaviortree_cpp REQUIRED CONFIG)
 find_package(dbow3 REQUIRED CONFIG)
-if(NOT onnxruntime_FOUND)
-    message(STATUS "onnxruntime not found (deferred pin; see docs/build.md)")
-endif()
 
 add_library(kestrel_core
     kestrel_core/src/version.cpp

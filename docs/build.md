@@ -12,6 +12,16 @@ docker run --rm -it \
   "$(./docker/image-tag.sh)"
 ```
 
+## Conan backup sources
+
+`microsoft/onnxruntime` returns 404 on GitHub since 18 Nov 2026, so ConanCenter cannot fetch `onnxruntime/1.18.1` from its recipe URL. Append [conan/global.conf](../conan/global.conf) to your Conan home once:
+
+```sh
+cat conan/global.conf >> "$(conan config home)/global.conf"
+```
+
+Conan tries the original URL first, then the `conan-sources` release of [conan-sources](https://github.com/lorenzocaprari/conan-sources), checking the recipe sha256. That archive is byte-identical to the original.
+
 ## Export local recipes
 
 ConanCenter has no `gtsam/4.3.0`, `sophus/1.24.6`, or DBoW3. Export the repo recipes once per Conan cache:
@@ -63,5 +73,5 @@ See the roadmap `architecture/stack.md`. Local recipe pins:
 | ceres-solver | 2.2.0 |
 | eigen | 3.4.0 |
 | opencv | 4.14.0 (core must compile on OpenCV 4.6+) |
-| onnxruntime | 1.18.1 (`with_cuda=False`; newer Center packages pull Eigen 5). **Not in `conanfile.py` yet** — `github.com/microsoft/onnxruntime` 404s from the current host, so the Center recipe cannot fetch sources. CMake `find_package` is QUIET until restored. |
+| onnxruntime | 1.18.1 (`with_cuda=False`, static; newer Center packages pull Eigen 5). Source via [conan-sources](https://github.com/lorenzocaprari/conan-sources) when GitHub 404s |
 | behaviortree.cpp | 4.9.0 |
