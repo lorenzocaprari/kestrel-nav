@@ -1,8 +1,12 @@
 # Build
 
-Conan owns C++ dependencies; CMake presets own the standalone build variants (`kestrel_core`, `kestrel_eval`). Ament packages (`kestrel_msgs`, `kestrel_ros`, `kestrel_bringup`) build with colcon inside the Docker image. `kestrel_guard` is a separate Cargo workspace (no Corrosion / `cxx`). Do not use `conan build` for the workspace.
+Conan owns C++ dependencies and drives the standalone C++ build (`kestrel_core`, `kestrel_eval`) via `conan install` + `conan build`. Profiles are the variant switch; sanitizer/debug flags are consumer-only (`user.kestrel:*`) so dependency package IDs stay stable. Ament packages (`kestrel_msgs`, `kestrel_ros`, `kestrel_bringup`) build with colcon. `kestrel_guard` is a separate Cargo workspace (no Corrosion / `cxx`).
+
+`CMakePresets.json` remains for IDE/local workflows that still use `conan install -of build/conan`; CI and the documented path use profiles + `conan build`.
 
 ## In the stored image
+
+The GHCR image bakes the Conan package cache at `CONAN_HOME=/opt/conan2` (Release/`gcc` graph). CI uses `--no-remote` against that cache.
 
 ```sh
 docker pull "$(./docker/image-tag.sh)"
@@ -14,58 +18,53 @@ docker run --rm -it \
 
 ## Conan backup sources
 
-`microsoft/onnxruntime` returns 404 on GitHub since 18 Nov 2026, so ConanCenter cannot fetch `onnxruntime/1.18.1` from its recipe URL. Append [conan/global.conf](../conan/global.conf) to your Conan home once:
+`microsoft/onnxruntime` returns 404 on GitHub since 18 Nov 2026, so ConanCenter cannot fetch `onnxruntime/1.18.1` from its recipe URL. The image already appends [conan/global.conf](../conan/global.conf). On a bare host:
 
 ```sh
 cat conan/global.conf >> "$(conan config home)/global.conf"
 ```
 
-Conan tries the original URL first, then the `conan-sources` release of [conan-sources](https://github.com/lorenzocaprari/conan-sources), checking the recipe sha256. That archive is byte-identical to the original.
+Conan tries the original URL first, then the `conan-sources` release of [conan-sources](https://github.com/lorenzocaprari/conan-sources), checking the recipe sha256.
 
 ## Export local recipes
 
-ConanCenter has no `gtsam/4.3.0`, `sophus/1.24.6`, or DBoW3. Export the repo recipes once per Conan cache:
+ConanCenter has no `gtsam/4.3.0`, `sophus/1.24.6`, or DBoW3. Export once per Conan cache (also done during the image bake):
 
 ```sh
 ./scripts/conan-export-recipes
 ```
 
-## Install dependencies
+## Install and build
 
 ```sh
 conan install . \
-  --profile:all=conan/profiles/gcc \
-  --build=missing \
-  -of build/conan
+  --profile:all=conan/profiles/gcc-debug \
+  --lockfile=conan.lock \
+  --build=missing
+conan build . \
+  --profile:all=conan/profiles/gcc-debug \
+  --lockfile=conan.lock \
+  --build=missing
+ctest --test-dir build/Debug --output-on-failure
 ```
 
-Clang sanitizer presets use the clang profile for a matching dependency graph:
+Inside the stored image, add `--no-remote` so installs fail fast if a package is missing from the bake.
 
-```sh
-conan install . \
-  --profile:all=conan/profiles/clang \
-  --build=missing \
-  -of build/conan
-```
+Profiles:
 
-`conan.lock` is committed. Prefer `--lockfile=conan.lock` in CI once the lock exists.
+| Profile | Consumer | Notes |
+|---|---|---|
+| `gcc` | Release, g++-14 | Baked into the image |
+| `gcc-debug` | Debug + ASan/UBSan | `*:build_type=Release` — reuses baked deps |
+| `clang` | Release, clang++-18 | `settings.compiler=gcc` so package IDs match |
+| `clang-tsan` | Release + TSan | Same package-id reuse as `clang` |
 
-## Configure, build, test
+## CI (V0-5b)
 
-```sh
-cmake --preset debug
-cmake --build --preset debug
-ctest --preset debug
-```
+GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs:
 
-Presets: `debug`, `release`, `clang-debug`, `asan-ubsan`, `tsan`, `coverage`. The `jetson` preset arrives later.
-
-## CI (V0-5)
-
-GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR dev image and runs:
-
-- C++: gcc `debug` (Conan + CMake preset + Catch2). Clang / ASan / TSan wait until Conan packages are baked into the image.
-- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18`, `scripts/check-no-ros-in-core`, `scripts/check-licenses`
+- C++: `gcc-debug` (ASan/UBSan) and `clang-tsan` via `conan build` + `--no-remote`
+- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`
 

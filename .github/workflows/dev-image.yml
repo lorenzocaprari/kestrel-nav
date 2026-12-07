@@ -84,7 +84,18 @@ jobs:
         run: |
           set -euo pipefail
           df -h /
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo rm -rf \
+            /usr/local/lib/android \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/powershell \
+            /usr/lib/jvm \
+            /opt/hostedtoolcache/CodeQL \
+            /opt/hostedtoolcache/go \
+            /opt/hostedtoolcache/PyPy || true
+          sudo docker system prune -af || true
           df -h /
 
       - name: Build dev image
@@ -121,6 +132,8 @@ jobs:
               set -euo pipefail
               g++ --version | head -1 | grep -E "14\.2"
               conan --version | grep -E "2\.34\."
+              test "${CONAN_HOME}" = /opt/conan2
+              test -d /opt/conan2/p
               rustc --version
               clang-18 --version | head -1
               command -v MicroXRCEAgent

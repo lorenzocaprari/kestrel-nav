@@ -129,6 +129,30 @@ RUN python3 -m pip install --break-system-packages --no-cache-dir \
         mcap \
     && python3 -c "import numpy, mcap; import conan; print('conan', conan.__version__)"
 
+# Fixed path: GitHub Actions container jobs override HOME to /github/home, so a
+# cache under ~/.conan2 is invisible to CI. Bake and consume from CONAN_HOME.
+# Remote is only for this bake; CI jobs use --no-remote against this cache.
+ENV CONAN_HOME=/opt/conan2
+
+WORKDIR /tmp/kestrel-conan
+COPY conanfile.py conan.lock ./
+COPY conan/profiles/gcc ./conan/profiles/gcc
+COPY conan/global.conf ./conan/global.conf
+COPY conan/recipes ./conan/recipes
+COPY scripts/conan-export-recipes ./scripts/conan-export-recipes
+RUN chmod +x scripts/conan-export-recipes \
+    && conan profile detect --force \
+    && mkdir -p "${CONAN_HOME}" \
+    && cat conan/global.conf >> "${CONAN_HOME}/global.conf" \
+    && conan remote add conancenter https://center2.conan.io --force \
+    && ./scripts/conan-export-recipes \
+    && conan install . \
+        --profile:all=conan/profiles/gcc \
+        --lockfile=conan.lock \
+        --build=missing \
+    && conan cache clean "*" --build --source --download --temp \
+    && rm -rf /tmp/kestrel-conan /tmp/* /var/tmp/*
+
 COPY docker/entrypoint.sh /usr/local/bin/kestrel-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/kestrel-entrypoint.sh
 

@@ -8,7 +8,7 @@ Docker Hub does not publish `px4io/px4-sitl-gazebo-ros2:v1.17.0`, so [`dev.Docke
 
 ## Pull
 
-CI builds [`dev.Dockerfile`](dev.Dockerfile) once and pushes it to GHCR, tagged by a hash of that file and [`entrypoint.sh`](entrypoint.sh). Later CI jobs and the laptop pull the stored tag. Same pattern as nesso's `deps-<hash>` build-env image.
+CI builds [`dev.Dockerfile`](dev.Dockerfile) once and pushes it to GHCR, tagged by a hash of that file, [`entrypoint.sh`](entrypoint.sh), and the Conan bake inputs (`conanfile.py`, `conan.lock`, `conan/profiles/gcc`, recipes, `global.conf`). The image bakes the Conan package cache at `CONAN_HOME=/opt/conan2`. Later CI jobs use `--no-remote` against that cache. Same pattern as nesso's `deps-<hash>` build-env image.
 
 ```sh
 echo "$CR_PAT" | docker login ghcr.io -u lorenzocaprari --password-stdin

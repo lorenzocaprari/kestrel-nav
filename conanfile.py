@@ -1,4 +1,5 @@
 from conan import ConanFile
+from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain, cmake_layout
 
 
 class KestrelNavConan(ConanFile):
@@ -6,7 +7,9 @@ class KestrelNavConan(ConanFile):
     version = "0.0.0"
     package_type = "application"
     settings = "os", "compiler", "build_type", "arch"
-    generators = "CMakeDeps", "CMakeToolchain"
+
+    def layout(self):
+        cmake_layout(self)
 
     def requirements(self):
         self.requires("eigen/3.4.0")
@@ -53,3 +56,36 @@ class KestrelNavConan(ConanFile):
         self.options["opencv"].with_tiff = False
         self.options["opencv"].with_jpeg2000 = False
         self.options["opencv"].with_avif = False
+
+    def generate(self):
+        tc = CMakeToolchain(self)
+        tc.generator = "Ninja"
+        tc.cache_variables["KESTREL_BUILD_TESTING"] = True
+        tc.cache_variables["CMAKE_EXPORT_COMPILE_COMMANDS"] = True
+        # No C++ modules; GCC 14+ would inject -fmodules-ts otherwise.
+        tc.cache_variables["CMAKE_CXX_SCAN_FOR_MODULES"] = False
+        # Imported Conan deps stay Release even when the consumer is Debug.
+        tc.cache_variables["CMAKE_MAP_IMPORTED_CONFIG_DEBUG"] = "Release"
+        tc.cache_variables["CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO"] = "Release"
+        # Profile consumer flags (user.kestrel:*) — not tools.build:*, so deps
+        # keep stable package IDs and are not rebuilt with ASan/TSan.
+        tc.extra_cxxflags = list(
+            self.conf.get("user.kestrel:cxxflags", check_type=list, default=[])
+        )
+        tc.extra_cflags = list(
+            self.conf.get("user.kestrel:cflags", check_type=list, default=[])
+        )
+        tc.extra_exelinkflags = list(
+            self.conf.get("user.kestrel:exelinkflags", check_type=list, default=[])
+        )
+        tc.extra_sharedlinkflags = list(
+            self.conf.get("user.kestrel:sharedlinkflags", check_type=list, default=[])
+        )
+        tc.generate()
+        deps = CMakeDeps(self)
+        deps.generate()
+
+    def build(self):
+        cmake = CMake(self)
+        cmake.configure()
+        cmake.build()
