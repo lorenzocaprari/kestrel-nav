@@ -1,0 +1,14 @@
+# Packages
+
+V0-4 skeleton. Rules live in the private roadmap AGENTS file until V0-8 copies them here.
+
+| Package | Build | Role |
+|---|---|---|
+| `kestrel_core` | CMake (Conan) | C++23 algorithms. No ROS/PX4 includes. |
+| `kestrel_eval` | CMake (Conan) | Replay, evo CLI wrapper, dataset tools (flesh out in V0-7/V0-9). |
+| `kestrel_msgs` | colcon / ament | Keyframe, graph, loop, status interfaces. |
+| `kestrel_ros` | colcon / ament | Lifecycle wrappers and PX4 frame bridge. No algorithms. |
+| `kestrel_bringup` | colcon / ament | Launch files and `config/<platform>.yaml`. |
+| `kestrel_guard` | Cargo | Separate safety-guard **process**; only path to PX4 EKF2. |
+
+Message field names follow the draft in the private `architecture/interfaces.md`; freeze before V3.

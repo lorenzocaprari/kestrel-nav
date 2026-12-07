@@ -1,6 +1,6 @@
 # Build
 
-V0-3 build path: Conan owns C++ dependencies; CMake presets own the build variants. Do not use `conan build` for the workspace.
+Conan owns C++ dependencies; CMake presets own the standalone build variants (`kestrel_core`, `kestrel_eval`). Ament packages (`kestrel_msgs`, `kestrel_ros`, `kestrel_bringup`) build with colcon inside the Docker image. `kestrel_guard` is a separate Cargo workspace (no Corrosion / `cxx`). Do not use `conan build` for the workspace.
 
 ## In the stored image
 
@@ -59,6 +59,22 @@ ctest --preset debug
 ```
 
 Presets: `debug`, `release`, `asan-ubsan`, `tsan`, `coverage`. The `jetson` preset arrives later.
+
+## ROS packages (colcon)
+
+From the repo root inside the Docker image (ROS 2 Jazzy sourced by the entrypoint):
+
+```sh
+colcon build --packages-select kestrel_msgs kestrel_ros kestrel_bringup
+colcon test --packages-select kestrel_msgs kestrel_ros kestrel_bringup --event-handlers console_direct+
+```
+
+## Guard (Cargo)
+
+```sh
+cargo test --manifest-path kestrel_guard/Cargo.toml
+cargo build --manifest-path kestrel_guard/Cargo.toml --release
+```
 
 ## Pins
 

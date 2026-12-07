@@ -1,0 +1,14 @@
+std_msgs/Header header
+uint8 INITIALIZING=0
+uint8 TRACKING=1
+uint8 DEGRADED=2
+uint8 LOST=3
+uint8 RELOCALIZED=4
+uint8 state
+uint32 tracked_features
+uint64 last_loop_revision
+uint8 GUARD_PASS=0
+uint8 GUARD_SMOOTH=1
+uint8 GUARD_REJECT=2
+uint8 guard_decision
+string reason

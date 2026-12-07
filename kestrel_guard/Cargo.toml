@@ -1,0 +1,15 @@
+[package]
+name = "kestrel_guard"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Separate-process safety guard; only path to PX4 EKF2."
+
+[lib]
+name = "kestrel_guard"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kestrel_guard"
+path = "src/main.rs"

@@ -10,8 +10,8 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 option(KESTREL_BUILD_TESTING "Build Catch2 tests" ON)
 
-# Resolve every pinned Conan package at configure time. V0-3 only links what
-# the smoke target needs; later milestones consume the rest from kestrel_core.
+# Resolve every pinned Conan package at configure time. Standalone CMake builds
+# kestrel_core + kestrel_eval; ament packages (msgs/ros/bringup) use colcon.
 find_package(Eigen3 REQUIRED CONFIG)
 find_package(Sophus REQUIRED CONFIG)
 find_package(Ceres REQUIRED CONFIG)
@@ -38,6 +38,19 @@ target_link_libraries(kestrel_core
         Eigen3::Eigen
 )
 
+add_library(kestrel_eval
+    kestrel_eval/src/version.cpp
+)
+add_library(kestrel::eval ALIAS kestrel_eval)
+target_include_directories(kestrel_eval
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/kestrel_eval/include>
+        $<INSTALL_INTERFACE:include>
+)
+target_compile_options(kestrel_eval PRIVATE
+    -Wall -Wextra -Wpedantic -Werror
+)
+
 if(KESTREL_BUILD_TESTING)
     enable_testing()
     find_package(Catch2 3 REQUIRED CONFIG)
@@ -55,4 +68,17 @@ if(KESTREL_BUILD_TESTING)
         -Wall -Wextra -Wpedantic -Werror
     )
     catch_discover_tests(kestrel_core_tests)
+
+    add_executable(kestrel_eval_tests
+        kestrel_eval/test/version_test.cpp
+    )
+    target_link_libraries(kestrel_eval_tests
+        PRIVATE
+            kestrel::eval
+            Catch2::Catch2WithMain
+    )
+    target_compile_options(kestrel_eval_tests PRIVATE
+        -Wall -Wextra -Wpedantic -Werror
+    )
+    catch_discover_tests(kestrel_eval_tests)
 endif()
