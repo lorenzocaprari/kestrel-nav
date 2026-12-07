@@ -23,6 +23,7 @@ target_compile_options(kestrel_ros PRIVATE -Wall -Wextra -Wpedantic -Werror)
 ament_target_dependencies(kestrel_ros PUBLIC rclcpp rclcpp_lifecycle kestrel_msgs)
 
 install(TARGETS kestrel_ros
+  EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -35,4 +36,6 @@ if(BUILD_TESTING)
   target_link_libraries(kestrel_ros_version_test kestrel_ros)
 endif()
 
+ament_export_dependencies(rclcpp rclcpp_lifecycle kestrel_msgs)
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_package()

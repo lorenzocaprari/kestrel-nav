@@ -65,8 +65,8 @@ Presets: `debug`, `release`, `asan-ubsan`, `tsan`, `coverage`. The `jetson` pres
 From the repo root inside the Docker image (ROS 2 Jazzy sourced by the entrypoint):
 
 ```sh
-colcon build --packages-select kestrel_msgs kestrel_ros kestrel_bringup
-colcon test --packages-select kestrel_msgs kestrel_ros kestrel_bringup --event-handlers console_direct+
+colcon build --paths kestrel_msgs kestrel_ros kestrel_bringup
+colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup --event-handlers console_direct+
 ```
 
 ## Guard (Cargo)
