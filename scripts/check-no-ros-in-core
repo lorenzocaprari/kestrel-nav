@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Fail if kestrel_core includes or depends on ROS / PX4 (ADR 0002)."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "kestrel_core"
+
+INCLUDE_RE = re.compile(
+    r"""\#\s*include\s*[<"](?:
+        rclcpp/|rcl/|rcutils/|rmw_|rosidl_|
+        sensor_msgs/|std_msgs/|geometry_msgs/|nav_msgs/|builtin_interfaces/|
+        tf2|px4_msgs/|px4_|ament_
+    )""",
+    re.IGNORECASE | re.VERBOSE,
+)
+
+CMAKE_RE = re.compile(
+    r"\b(?:rclcpp|rcl_|rcutils|rmw_|rosidl_|ament_|px4_msgs|sensor_msgs|std_msgs)\b"
+)
+
+SOURCE_SUFFIXES = {".hpp", ".h", ".hh", ".cpp", ".cc", ".cxx"}
+
+
+def main() -> int:
+    if not CORE.is_dir():
+        print(f"error: missing {CORE}", file=sys.stderr)
+        return 2
+
+    failures: list[str] = []
+    for path in sorted(CORE.rglob("*")):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        rel = path.relative_to(ROOT)
+        if path.suffix in SOURCE_SUFFIXES and INCLUDE_RE.search(text):
+            failures.append(f"{rel}: ROS/PX4 include")
+        if path.name == "CMakeLists.txt" and CMAKE_RE.search(text):
+            failures.append(f"{rel}: ROS/PX4 CMake dependency")
+
+    root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8", errors="replace")
+    if re.search(
+        r"target_link_libraries\(\s*kestrel_core[\s\S]*?\b(?:rclcpp|ament_|px4_msgs)\b",
+        root_cmake,
+    ):
+        failures.append("CMakeLists.txt: kestrel_core links a ROS/PX4 target")
+
+    if failures:
+        print("no-ROS-in-core check failed (ADR 0002):", file=sys.stderr)
+        for item in failures:
+            print(f"  {item}", file=sys.stderr)
+        return 1
+
+    print("no-ROS-in-core: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

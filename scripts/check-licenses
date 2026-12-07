@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Fail on GPL/AGPL markers in first-party shipped sources (V0-5).
+
+evo and other GPL tools may be documented or invoked as separate processes;
+they must not appear as linked dependencies or copied source under kestrel_*.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+SCAN_DIRS = (
+    ROOT / "kestrel_core",
+    ROOT / "kestrel_eval",
+    ROOT / "kestrel_ros",
+    ROOT / "kestrel_msgs",
+    ROOT / "kestrel_bringup",
+    ROOT / "kestrel_guard",
+)
+
+FORBIDDEN = re.compile(
+    r"""
+    SPDX-License-Identifier:\s*.*\b(?:AGPL|GPL)-\d
+    |\bGNU\s+(Affero\s+)?General\s+Public\s+License\b
+    |\b(?:AGPL|GPL)-3\.0-only\b
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+# Package names that must not appear as Conan requires for shipped code.
+FORBIDDEN_CONAN = {
+    "g2o",
+    "cgal",
+    "openvins",
+    "orb_slam",
+    "orbslam",
+    "vins-fusion",
+    "vins_fusion",
+}
+
+TEXT_SUFFIXES = {
+    ".hpp",
+    ".h",
+    ".hh",
+    ".cpp",
+    ".cc",
+    ".cxx",
+    ".py",
+    ".rs",
+    ".msg",
+    ".toml",
+    ".xml",
+    ".md",
+    ".txt",
+    ".cmake",
+    ".launch",
+    ".yaml",
+    ".yml",
+}
+
+
+def main() -> int:
+    failures: list[str] = []
+
+    for directory in SCAN_DIRS:
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.rglob("*")):
+            if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
+                continue
+            # Skip Rust build products if any slipped under the tree.
+            if "target" in path.parts:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if FORBIDDEN.search(text):
+                failures.append(f"{path.relative_to(ROOT)}: forbidden GPL/AGPL marker")
+
+    lock = ROOT / "conan.lock"
+    if lock.is_file():
+        lock_text = lock.read_text(encoding="utf-8", errors="replace").lower()
+        for name in sorted(FORBIDDEN_CONAN):
+            if f'"{name}/' in lock_text or f"/{name}/" in lock_text:
+                failures.append(f"conan.lock: forbidden package {name}")
+
+    if failures:
+        print("license check failed:", file=sys.stderr)
+        for item in failures:
+            print(f"  {item}", file=sys.stderr)
+        return 1
+
+    print("license check: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
