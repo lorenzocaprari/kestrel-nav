@@ -64,7 +64,7 @@ Presets: `debug`, `release`, `clang-debug`, `asan-ubsan`, `tsan`, `coverage`. Th
 
 GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR dev image and runs:
 
-- C++ matrix: gcc `debug`, clang `clang-debug`, `asan-ubsan`, `tsan` (Conan + CMake presets + Catch2)
+- C++: gcc `debug` (Conan + CMake preset + Catch2). Clang / ASan / TSan wait until Conan packages are baked into the image.
 - Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18`, `scripts/check-no-ros-in-core`, `scripts/check-licenses`
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`

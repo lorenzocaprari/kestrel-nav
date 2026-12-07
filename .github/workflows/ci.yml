@@ -70,22 +70,14 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      # One Conan graph at a time: parallel --build=missing fills the runner disk.
-      max-parallel: 1
       matrix:
         include:
+          # PR gate: gcc only. Clang / ASan / TSan return after Conan packages
+          # are baked into the image (nesso build-env style); rebuilding the
+          # full graph per sanitizer cell exhausts runner disk today.
           - name: gcc-debug
             conan_profile: gcc
             cmake_preset: debug
-          - name: clang-debug
-            conan_profile: clang
-            cmake_preset: clang-debug
-          - name: asan-ubsan
-            conan_profile: clang
-            cmake_preset: asan-ubsan
-          - name: tsan
-            conan_profile: clang
-            cmake_preset: tsan
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,7 +153,7 @@ jobs:
           "
 
   lint:
-    # After cpp so the gcc Conan cache is warm. Still run if a sanitizer cell failed.
+    # After cpp so the gcc Conan cache is warm. Still run if cpp failed.
     needs: [image, cpp]
     if: ${{ always() && needs.image.result == 'success' && !cancelled() }}
     runs-on: ubuntu-latest
