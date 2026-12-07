@@ -67,13 +67,15 @@ jobs:
   cpp:
     needs: image
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     env:
       # Image installs rustup under /root; GHA sets HOME=/github/home in containers.
       RUSTUP_HOME: /root/.rustup
       CARGO_HOME: /root/.cargo
     strategy:
       fail-fast: false
+      # One Conan graph at a time: parallel --build=missing fills the runner disk.
+      max-parallel: 1
       matrix:
         include:
           - name: gcc-debug
@@ -99,6 +101,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          df -h /
+          rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /usr/local/share/powershell /usr/lib/jvm || true
+          df -h /
 
       - name: Cache Conan
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -126,7 +136,9 @@ jobs:
           ctest --preset "${{ matrix.cmake_preset }}" --output-on-failure
 
   lint:
-    needs: image
+    # Reuse the gcc Conan cache after the first cpp cell finishes.
+    needs: [image, cpp]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -144,11 +156,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          df -h /
+          rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /usr/local/share/powershell /usr/lib/jvm || true
+          df -h /
+
       - name: Cache Conan
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /root/.conan2
-          key: conan-gcc-lint-${{ hashFiles('conan.lock', 'conanfile.py', 'conan/recipes/**') }}
+          key: conan-gcc-${{ hashFiles('conan.lock', 'conanfile.py', 'conan/recipes/**') }}
           restore-keys: |
             conan-gcc-
 
