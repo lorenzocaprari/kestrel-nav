@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run a command inside the pinned CI/dev image with the repo and Conan cache mounted.
+set -euo pipefail
+image=${1:?image tag required}
+shift
+if [[ $# -lt 1 ]]; then
+  echo "usage: $0 <image> <command...>" >&2
+  exit 2
+fi
+
+mkdir -p "${HOME}/.conan2"
+docker run --rm --user 0 \
+  --cap-add=SYS_NICE --cap-add=IPC_LOCK \
+  -e CARGO_TERM_COLOR="${CARGO_TERM_COLOR:-always}" \
+  -v "${PWD}:/workspace" -w /workspace \
+  -v "${HOME}/.conan2:/root/.conan2" \
+  "${image}" \
+  bash -lc "$*"
