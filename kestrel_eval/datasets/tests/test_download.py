@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 import tarfile
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,6 +12,7 @@ import pytest
 from datasets.download import download_file, download_sequence, extract_member, sha256_file
 from datasets.errors import ChecksumMismatch, DatasetError, UnknownSequence
 from datasets.manifest_lib import load_manifest
+from datasets.paths import sequence_dir
 from tests.conftest import write_asl, write_room_zip
 
 
@@ -157,6 +159,29 @@ def test_from_dir_symlinks_asl_root(tmp_path: Path):
     ) == dest
 
 
+def test_from_dir_rejects_a_different_existing_tree(tmp_path: Path):
+    first = write_asl(tmp_path / "first", marker="first")
+    second = write_asl(tmp_path / "second", marker="second")
+    manifest = load_manifest()
+    data = (tmp_path / "data").resolve()
+    dest = sequence_dir(data, "MH_01_easy")
+    dest.parent.mkdir(parents=True)
+    shutil.copytree(first.root, dest)
+    assert (
+        download_sequence("MH_01_easy", manifest=manifest, data_dir=data, from_dir=dest) == dest
+    )
+    with pytest.raises(DatasetError, match="already exists and is not"):
+        download_sequence(
+            "MH_01_easy",
+            manifest=manifest,
+            data_dir=data,
+            from_dir=second.root,
+        )
+    sensor = (dest / "mav0" / "cam0" / "sensor.yaml").read_text(encoding="utf-8")
+    assert "first-cam0" in sensor
+    assert "second-cam0" not in sensor
+
+
 def test_tar_rooted_at_mav0(tmp_path: Path):
     fixture = write_asl(tmp_path / "src")
     archive = tmp_path / "dataset-room1_512_16.tar"
@@ -206,6 +231,29 @@ def test_internal_symlink_is_kept_and_escape_is_rejected(tmp_path: Path):
     with pytest.raises(DatasetError, match="escapes"):
         extract_member(escaped, "seq", tmp_path / "escaped")
     assert not (tmp_path / "escaped").exists()
+    assert not (tmp_path / "escaped.partial").exists()
+
+
+def test_chained_symlink_escape_is_rejected(tmp_path: Path):
+    # The first link resolves inside the tree until the second link exists.
+    payload = tmp_path / "data.csv"
+    payload.write_text("#timestamp [ns],filename\n1,a.png\n", encoding="utf-8")
+    archive = tmp_path / "chained.tar"
+    with tarfile.open(archive, "w") as tar:
+        tar.add(payload, arcname="seq/mav0/cam0/data.csv")
+        first = tarfile.TarInfo(name="seq/mav0/cam0/sensor.yaml")
+        first.type = tarfile.SYMTYPE
+        first.linkname = "../../a/b/c/../../../secret.txt"
+        tar.addfile(first)
+        second = tarfile.TarInfo(name="seq/a/b/c")
+        second.type = tarfile.SYMTYPE
+        second.linkname = "../.."
+        tar.addfile(second)
+    dest = tmp_path / "chained"
+    with pytest.raises(DatasetError, match="escapes"):
+        extract_member(archive, "seq", dest)
+    assert not dest.exists()
+    assert not dest.with_name(dest.name + ".partial").exists()
 
 
 def test_missing_member_names_top_level(tmp_path: Path):

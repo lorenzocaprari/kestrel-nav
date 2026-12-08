@@ -39,8 +39,10 @@ FRAME_RIGHT = f"{DRONE}/cam1"
 FRAME_IMU = f"{DRONE}/imu"
 FRAME_GT = "map"
 
-# REP 145: element 0 is -1 when that covariance is unknown.
-_UNKNOWN_COVARIANCE = (-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+# sensor_msgs/Imu: element 0 == -1 means that estimate is absent.
+# All zeros means the measurement is present and its covariance is unknown.
+_ABSENT_COVARIANCE = (-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+_UNKNOWN_COVARIANCE = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 _IMAGE_SCHEMA = """\
 std_msgs/Header header
@@ -228,7 +230,7 @@ def _imu_events(samples: list[ImuSample]) -> Iterator[_Event]:
             message={
                 "header": _header(sample.timestamp_ns, FRAME_IMU),
                 "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 0.0},
-                "orientation_covariance": _UNKNOWN_COVARIANCE,
+                "orientation_covariance": _ABSENT_COVARIANCE,
                 "angular_velocity": {"x": sample.wx, "y": sample.wy, "z": sample.wz},
                 "angular_velocity_covariance": _UNKNOWN_COVARIANCE,
                 "linear_acceleration": {"x": sample.ax, "y": sample.ay, "z": sample.az},

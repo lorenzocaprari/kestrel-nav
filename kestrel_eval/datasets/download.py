@@ -83,12 +83,18 @@ def download_file(url: str, dest: Path, *, size_bytes: int | None, timeout: floa
 def extract_member(archive: Path, member: str, dest: Path) -> int:
     """Extract ``member`` (a path component) into ``dest``. Returns the file count.
 
+    The tree is written to a sibling ``*.partial`` directory and renamed onto
+    ``dest`` only after every symlink resolves inside it. An interrupt or a
+    failed check removes the partial tree and leaves ``dest`` unpublished.
     A per-sequence tarball whose only top-level entry is ``mav0`` is extracted
     whole when ``member`` is not a directory inside it.
     """
     if dest.exists():
         raise DatasetError(f"{dest} already exists")
-    dest.mkdir(parents=True)
+    staging = dest.with_name(dest.name + ".partial")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
     try:
         kind = _archive_kind(archive)
         entries = _list_entries(archive, kind)
@@ -105,11 +111,13 @@ def extract_member(archive: Path, member: str, dest: Path) -> int:
                 raise DatasetError(
                     f"{archive.name} has no path component {member!r}. Top-level entries: {preview}"
                 )
-        written = _write_entries(archive, kind, selected, dest)
+        written = _write_entries(archive, kind, selected, staging)
         if written == 0:
             raise DatasetError(f"{archive.name} member {member!r} contained no files")
-    except Exception:
-        shutil.rmtree(dest, ignore_errors=True)
+        _assert_symlinks_contained(staging)
+        staging.rename(dest)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
         raise
     return written
 
@@ -138,6 +146,7 @@ def download_sequence(
     cached = _prepare_archive(archive, archives_dir(root), from_archive=from_archive)
     extract_member(cached, spec.member, dest)
     if not _looks_extracted(dest):
+        shutil.rmtree(dest, ignore_errors=True)
         raise DatasetError(f"extracted {dest} but mav0/cam0/data.csv is missing")
     return dest
 
@@ -210,8 +219,12 @@ def _link_from_dir(source: Path, dest: Path) -> Path:
             return dest
         raise DatasetError(f"{dest} already points at {dest.resolve()}, not {root}")
     if dest.exists():
-        if _looks_extracted(dest):
+        if _looks_extracted(dest) and dest.resolve() == root:
             return dest
+        if _looks_extracted(dest):
+            raise DatasetError(
+                f"{dest} already exists and is not {root}; remove it or pass that same folder"
+            )
         raise DatasetError(f"{dest} exists and is not an ASL sequence; remove it and retry")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.symlink_to(root, target_is_directory=True)
@@ -333,6 +346,23 @@ def _write_entries(
                 shutil.copyfileobj(reader, out, length=_CHUNK)
             written += 1
     return written
+
+
+def _assert_symlinks_contained(root: Path) -> None:
+    """Reject a link that only escapes once a later link in the archive is created."""
+    root_resolved = root.resolve()
+    for path in root.rglob("*"):
+        if not path.is_symlink():
+            continue
+        relative = path.relative_to(root).as_posix()
+        try:
+            resolved = path.resolve()
+        except (OSError, RuntimeError) as exc:
+            raise DatasetError(f"symlink {relative} cannot be resolved: {exc}") from exc
+        if resolved != root_resolved and root_resolved not in resolved.parents:
+            raise DatasetError(
+                f"symlink {relative} -> {path.readlink()} escapes the extract (resolves to {resolved})"
+            )
 
 
 def _create_internal_symlink(root: Path, relative: str, linkname: str) -> None:

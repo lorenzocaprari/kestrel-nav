@@ -37,7 +37,10 @@ class _Decoded:
 def _decoded(path: Path) -> list[_Decoded]:
     with path.open("rb") as handle:
         reader = make_reader(handle, decoder_factories=[DecoderFactory()])
-        return [_Decoded(*item) for item in reader.iter_decoded_messages()]
+        # File order, so a writer that skips the log_time merge still fails the sort check.
+        return [
+            _Decoded(*item) for item in reader.iter_decoded_messages(log_time_order=False)
+        ]
 
 
 def test_converter_topics_types_order_and_timestamps(tmp_path: Path):
@@ -92,13 +95,10 @@ def test_converter_topics_types_order_and_timestamps(tmp_path: Path):
     assert bytes(first_left.data) == fixture.cam0_pixels[1]
 
     imu = by_topic[TOPIC_IMU][0].ros_msg
-    for covariance in (
-        imu.orientation_covariance,
-        imu.angular_velocity_covariance,
-        imu.linear_acceleration_covariance,
-    ):
-        assert list(covariance)[0] == -1.0
-        assert list(covariance)[1:] == [0.0] * 8
+    assert list(imu.orientation_covariance)[0] == -1.0
+    assert list(imu.orientation_covariance)[1:] == [0.0] * 8
+    assert list(imu.angular_velocity_covariance) == [0.0] * 9
+    assert list(imu.linear_acceleration_covariance) == [0.0] * 9
     assert imu.angular_velocity.x == 0.0
     assert by_topic[TOPIC_IMU][19].ros_msg.angular_velocity.x == 19.0
 
