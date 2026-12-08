@@ -14,7 +14,7 @@ That creates `kestrel_eval/.venv` from `kestrel_eval/uv.lock` (Python 3.12). `uv
 
 ## Command
 
-Inputs are TUM files: `timestamp tx ty tz qx qy qz qw`, one pose per line. `#` comments are ignored.
+Inputs are TUM files: `timestamp tx ty tz qx qy qz qw`, one pose per line. Blank lines and `#` comments are ignored. Timestamps, translations, and quaternion components must be finite.
 
 ```sh
 uv run --project kestrel_eval python kestrel_eval/eval/run_evo.py \

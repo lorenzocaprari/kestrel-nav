@@ -66,6 +66,40 @@ def test_too_few_matched_poses_exit_2(tmp_path: Path, capsys: pytest.CaptureFixt
     assert "matched poses" in capsys.readouterr().err
 
 
+def test_nan_quaternion_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ref = tmp_path / "ref.tum"
+    est = tmp_path / "est.tum"
+    out = tmp_path / "out.json"
+    _write(ref, [_pose(0.0), _pose(1.0), _pose(2.0)])
+    nan_row = (1.0, 0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, 1.0)
+    _write(est, [_pose(0.0), nan_row, _pose(2.0)])
+    assert main(["--ref", str(ref), "--est", str(est), "--out", str(out), "--align", "none"]) == 2
+    assert "quaternion norm" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_nan_translation_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ref = tmp_path / "ref.tum"
+    est = tmp_path / "est.tum"
+    out = tmp_path / "out.json"
+    _write(ref, [_pose(0.0), _pose(1.0)])
+    _write(est, [_pose(0.0, (float("nan"), 0.0, 0.0)), _pose(1.0)])
+    assert main(["--ref", str(ref), "--est", str(est), "--out", str(out), "--align", "none"]) == 2
+    assert "non-finite translation" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_nan_timestamp_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ref = tmp_path / "ref.tum"
+    est = tmp_path / "est.tum"
+    out = tmp_path / "out.json"
+    _write(ref, [_pose(0.0), _pose(1.0), _pose(2.0)])
+    _write(est, [_pose(0.0), _pose(float("nan")), _pose(2.0)])
+    assert main(["--ref", str(ref), "--est", str(est), "--out", str(out), "--align", "none"]) == 2
+    assert "not strictly increasing" in capsys.readouterr().err
+    assert not out.exists()
+
+
 def test_missing_file_exit_2(tmp_path: Path) -> None:
     est = tmp_path / "est.tum"
     _write(est, [_pose(0.0), _pose(1.0)])

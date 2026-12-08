@@ -43,13 +43,16 @@ def load_tum(path: Path) -> list[TumPose]:
             timestamp, tx, ty, tz, qx, qy, qz, qw = (float(part) for part in parts)
         except ValueError as exc:
             raise TrajectoryError(f"{path}: invalid number at line {line_no}") from exc
+        if not all(math.isfinite(value) for value in (tx, ty, tz)):
+            raise TrajectoryError(f"{path}: non-finite translation at line {line_no}")
         norm = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-        if abs(norm - 1.0) > QUAT_NORM_TOL:
+        # NaN comparisons are false, so a non-finite norm must be rejected on its own.
+        if not math.isfinite(norm) or abs(norm - 1.0) > QUAT_NORM_TOL:
             raise TrajectoryError(
                 f"{path}: quaternion norm {norm:.6g} is not within {QUAT_NORM_TOL:g} of 1 "
                 f"at line {line_no}"
             )
-        if poses and timestamp <= poses[-1].timestamp:
+        if not math.isfinite(timestamp) or (poses and timestamp <= poses[-1].timestamp):
             raise TrajectoryError(
                 f"{path}: timestamps are not strictly increasing at line {line_no}"
             )

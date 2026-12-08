@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -39,12 +40,22 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _aliases(out: Path, source: Path) -> bool:
+    if out.resolve() == source.resolve():
+        return True
+    return out.exists() and source.exists() and os.path.samefile(out, source)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     ref = Path(args.ref)
     est = Path(args.est)
     out = Path(args.out)
+    for flag, source in (("--ref", ref), ("--est", est)):
+        if _aliases(out, source):
+            print(f"error: --out {out} is the same file as {flag} {source}", file=sys.stderr)
+            return 2
     try:
         result = evaluate(
             ref,

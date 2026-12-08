@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 
 import pytest
@@ -103,6 +104,76 @@ def _run(tmp_path: Path, ref_poses: list[tuple[float, ...]], est_poses: list[tup
         for key in STAT_KEYS:
             assert isinstance(block[key], float)
     return payload
+
+
+def test_blank_lines_still_score(tmp_path: Path) -> None:
+    poses = [
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0),
+        (1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0),
+    ]
+    ref = tmp_path / "ref.tum"
+    est = tmp_path / "est.tum"
+    spaced = " ".join(f"{value:.12g}" for value in poses[0])
+    tabbed = "\t".join(f"{value:.12g}" for value in poses[1])
+    body = f"# comment\n\n{spaced}\n{tabbed}\n"
+    ref.write_text(body, encoding="utf-8")
+    est.write_text(body, encoding="utf-8")
+    out = tmp_path / "result.json"
+    code = main(
+        ["--ref", str(ref), "--est", str(est), "--out", str(out), "--align", "none", "--rpe-delta", "1.0", "--rpe-unit", "m"]
+    )
+    assert code == 0
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["ate"]["rmse"] == pytest.approx(0.0, abs=1e-6)
+    assert payload["n_matched"] == 2
+
+
+def _pair(tmp_path: Path) -> tuple[Path, Path]:
+    ref = tmp_path / "ref.tum"
+    est = tmp_path / "est.tum"
+    _write(ref, _helix())
+    _write(est, _helix())
+    return ref, est
+
+
+@pytest.mark.parametrize("which", ["ref", "est"])
+def test_out_same_path_as_input_refused(tmp_path: Path, which: str, capsys: pytest.CaptureFixture[str]) -> None:
+    ref, est = _pair(tmp_path)
+    target = ref if which == "ref" else est
+    before = target.read_bytes()
+    code = main(["--ref", str(ref), "--est", str(est), "--out", str(target)])
+    assert code == 2
+    assert "same file" in capsys.readouterr().err
+    assert target.read_bytes() == before
+
+
+@pytest.mark.parametrize("which", ["ref", "est"])
+def test_out_symlink_to_input_refused(tmp_path: Path, which: str) -> None:
+    ref, est = _pair(tmp_path)
+    target = ref if which == "ref" else est
+    before = target.read_bytes()
+    link = tmp_path / "alias.json"
+    link.symlink_to(target)
+    code = main(["--ref", str(ref), "--est", str(est), "--out", str(link)])
+    assert code == 2
+    assert target.read_bytes() == before
+
+
+def test_out_hardlink_to_input_refused(tmp_path: Path) -> None:
+    ref, est = _pair(tmp_path)
+    before = ref.read_bytes()
+    link = tmp_path / "hard.json"
+    os.link(ref, link)
+    code = main(["--ref", str(ref), "--est", str(est), "--out", str(link)])
+    assert code == 2
+    assert ref.read_bytes() == before
+
+
+def test_distinct_out_succeeds(tmp_path: Path) -> None:
+    ref, est = _pair(tmp_path)
+    out = tmp_path / "result.json"
+    assert main(["--ref", str(ref), "--est", str(est), "--out", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["n_matched"] == N
 
 
 def test_zero_offset_ate_is_zero(tmp_path: Path) -> None:
