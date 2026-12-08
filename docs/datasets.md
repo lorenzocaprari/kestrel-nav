@@ -65,7 +65,7 @@ Images are `mono8` or `mono16` as in the PNG. 16-bit PNG samples are big-endian;
 
 Messages are written in `log_time` order. Encoding is ROS 2 CDR (`ros2msg` schemas embedded), so Foxglove and `ros2 bag` can open the file without this dataset.
 
-Each camera, IMU, and ground-truth `sensor.yaml` is stored unchanged as an MCAP attachment (`calibration/<folder>/sensor.yaml`, `application/yaml`). That is the intrinsics, distortion, and `T_BS` (the dataset's IMU/body-to-sensor transform). A `kestrel_calibration` metadata record lists those attachment names. Nothing in the YAML is rewritten.
+EuRoC calibration is each `mav0/*/sensor.yaml`, stored unchanged as an MCAP attachment (`calibration/<folder>/sensor.yaml`, `application/yaml`): intrinsics, distortion, and `T_BS`. The TUM-VI euroc sequence tarball has no `sensor.yaml`; the same archive's `dso/camchain.yaml` (intrinsics, equidistant distortion, `T_cam_imu`) and `dso/imu_config.yaml` are attached instead, also unchanged. A `kestrel_calibration` metadata record lists the attachment names. Nothing in those files is rewritten. Directory symlinks that stay inside the extract (TUM-VI `dso/cam*/images` → `mav0`) are kept; a symlink that points outside the extract is an error.
 
 ## Timing
 

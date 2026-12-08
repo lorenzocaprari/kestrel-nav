@@ -8,7 +8,7 @@ from threading import Thread
 
 import pytest
 
-from datasets.download import download_file, download_sequence, sha256_file
+from datasets.download import download_file, download_sequence, extract_member, sha256_file
 from datasets.errors import ChecksumMismatch, DatasetError, UnknownSequence
 from datasets.manifest_lib import load_manifest
 from tests.conftest import write_asl, write_room_zip
@@ -178,6 +178,34 @@ def test_tar_rooted_at_mav0(tmp_path: Path):
         from_archive=archive,
     )
     assert (extracted / "mav0" / "imu0" / "data.csv").is_file()
+
+
+def test_internal_symlink_is_kept_and_escape_is_rejected(tmp_path: Path):
+    payload = tmp_path / "data.csv"
+    payload.write_text("#timestamp [ns],filename\n1,a.png\n", encoding="utf-8")
+    kept = tmp_path / "kept.tar"
+    with tarfile.open(kept, "w") as tar:
+        tar.add(payload, arcname="seq/mav0/cam0/data.csv")
+        info = tarfile.TarInfo(name="seq/dso/cam0/images")
+        info.type = tarfile.SYMTYPE
+        info.linkname = "../../mav0/cam0"
+        tar.addfile(info)
+    dest = tmp_path / "kept"
+    extract_member(kept, "seq", dest)
+    link = dest / "dso" / "cam0" / "images"
+    assert link.is_symlink()
+    assert link.resolve() == (dest / "mav0" / "cam0").resolve()
+
+    escaped = tmp_path / "escaped.tar"
+    with tarfile.open(escaped, "w") as tar:
+        tar.add(payload, arcname="seq/mav0/cam0/data.csv")
+        info = tarfile.TarInfo(name="seq/dso/cam0/images")
+        info.type = tarfile.SYMTYPE
+        info.linkname = "../../../../../../tmp/outside"
+        tar.addfile(info)
+    with pytest.raises(DatasetError, match="escapes"):
+        extract_member(escaped, "seq", tmp_path / "escaped")
+    assert not (tmp_path / "escaped").exists()
 
 
 def test_missing_member_names_top_level(tmp_path: Path):

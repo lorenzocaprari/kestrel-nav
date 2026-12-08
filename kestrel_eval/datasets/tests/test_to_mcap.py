@@ -144,6 +144,31 @@ def test_mocap_folder_and_mono16(tmp_path: Path):
     assert "calibration/state_groundtruth_estimate0/sensor.yaml" not in names
 
 
+def test_tum_style_calibration_and_spaced_header(tmp_path: Path):
+    fixture = write_asl(tmp_path / "asl", ground_truth="mocap0")
+    for path in fixture.root.rglob("sensor.yaml"):
+        path.unlink()
+    dso = fixture.root / "dso"
+    dso.mkdir()
+    camchain = dso / "camchain.yaml"
+    imu_config = dso / "imu_config.yaml"
+    camchain.write_text("cam0:\n  intrinsics: [1.0]\n  T_cam_imu: []\n", encoding="utf-8")
+    imu_config.write_text("update_rate: 200.0\n", encoding="utf-8")
+    gt_csv = fixture.root / "mav0" / "mocap0" / "data.csv"
+    lines = gt_csv.read_text(encoding="utf-8").splitlines()
+    lines[0] = lines[0].replace(",", ", ")
+    gt_csv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    output = convert_asl(fixture.root, tmp_path / "tum.mcap")
+    with output.open("rb") as handle:
+        attachments = {item.name: bytes(item.data) for item in make_reader(handle).iter_attachments()}
+    assert attachments["calibration/dso/camchain.yaml"] == camchain.read_bytes()
+    assert attachments["calibration/dso/imu_config.yaml"] == imu_config.read_bytes()
+    assert not any(name.endswith("sensor.yaml") for name in attachments)
+    poses = [item for item in _decoded(output) if item.channel.topic == TOPIC_GT]
+    assert len(poses) == 5
+    assert poses[0].ros_msg.pose.orientation.x == 1.0
+
+
 def test_png_sub_filter_roundtrip(tmp_path: Path):
     width, height = 2, 1
     raw = bytes([1, 10, 5])  # Sub filter: samples 10, 15

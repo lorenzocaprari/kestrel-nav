@@ -95,14 +95,7 @@ def load_sequence(path: Path) -> AslSequence:
     root = find_asl_root(path)
     mav = root / "mav0"
     gt_folder = _ground_truth_folder(mav)
-    calibration = {
-        "calibration/cam0/sensor.yaml": _read_bytes(mav / "cam0" / "sensor.yaml"),
-        "calibration/cam1/sensor.yaml": _read_bytes(mav / "cam1" / "sensor.yaml"),
-        "calibration/imu0/sensor.yaml": _read_bytes(mav / "imu0" / "sensor.yaml"),
-    }
-    gt_yaml = mav / gt_folder / "sensor.yaml"
-    if gt_yaml.is_file():
-        calibration[f"calibration/{gt_folder}/sensor.yaml"] = gt_yaml.read_bytes()
+    calibration = _calibration_files(root, mav, gt_folder)
     return AslSequence(
         root=root,
         images_left=_read_images(mav / "cam0"),
@@ -141,10 +134,34 @@ def _ground_truth_folder(mav: Path) -> str:
     )
 
 
-def _read_bytes(path: Path) -> bytes:
-    if not path.is_file():
-        raise DatasetError(f"missing calibration file {path}")
-    return path.read_bytes()
+def _calibration_files(root: Path, mav: Path, gt_folder: str) -> dict[str, bytes]:
+    """Bytes of the dataset calibration files, unchanged.
+
+    EuRoC ships ``mav0/*/sensor.yaml``. The TUM-VI euroc sequence tarball does
+    not; it ships Kalibr ``dso/camchain.yaml`` and ``dso/imu_config.yaml``.
+    """
+    found: dict[str, bytes] = {}
+    for relative in ("cam0/sensor.yaml", "cam1/sensor.yaml", "imu0/sensor.yaml"):
+        path = mav / relative
+        if path.is_file():
+            found[f"calibration/{relative}"] = path.read_bytes()
+    gt_yaml = mav / gt_folder / "sensor.yaml"
+    if gt_yaml.is_file():
+        found[f"calibration/{gt_folder}/sensor.yaml"] = gt_yaml.read_bytes()
+    for relative in ("dso/camchain.yaml", "dso/imu_config.yaml"):
+        path = root / relative
+        if path.is_file():
+            found[f"calibration/{relative}"] = path.read_bytes()
+    has_sensor_yaml = "calibration/cam0/sensor.yaml" in found
+    has_tum_calib = (
+        "calibration/dso/camchain.yaml" in found and "calibration/dso/imu_config.yaml" in found
+    )
+    if not has_sensor_yaml and not has_tum_calib:
+        raise DatasetError(
+            f"{root} has no calibration (mav0/cam0/sensor.yaml, "
+            "or dso/camchain.yaml and dso/imu_config.yaml)"
+        )
+    return found
 
 
 def _read_images(camera: Path) -> list[ImageSample]:

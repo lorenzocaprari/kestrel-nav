@@ -298,7 +298,7 @@ def _write_entries(
             by_name = {info.filename: info for info in archive.infolist()}
             for name, rel, is_dir, is_link in selected:
                 if is_link:
-                    raise DatasetError(f"refusing symlink in archive: {name}")
+                    raise DatasetError(f"refusing symlink in zip archive: {name}")
                 target = _safe_join(dest, rel)
                 if is_dir:
                     target.mkdir(parents=True, exist_ok=True)
@@ -311,13 +311,18 @@ def _write_entries(
     with tarfile.open(path, mode="r:*") as archive:
         by_name = {info.name: info for info in archive.getmembers()}
         for name, rel, is_dir, is_link in selected:
+            member = by_name[name]
             if is_link:
-                raise DatasetError(f"refusing symlink in archive: {name}")
+                if not member.issym():
+                    raise DatasetError(f"refusing hardlink in archive: {name}")
+                # TUM-VI's dso/cam*/images entries point at mav0. Keep the link
+                # only when the target stays inside the extract.
+                _create_internal_symlink(dest, rel, member.linkname)
+                continue
             target = _safe_join(dest, rel)
             if is_dir:
                 target.mkdir(parents=True, exist_ok=True)
                 continue
-            member = by_name[name]
             if not member.isreg():
                 raise DatasetError(f"refusing non-file archive entry: {name}")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -328,6 +333,19 @@ def _write_entries(
                 shutil.copyfileobj(reader, out, length=_CHUNK)
             written += 1
     return written
+
+
+def _create_internal_symlink(root: Path, relative: str, linkname: str) -> None:
+    if not linkname or linkname.startswith("/") or "\x00" in linkname:
+        raise DatasetError(f"refusing absolute symlink {relative} -> {linkname}")
+    link_path = _safe_join(root, relative)
+    target = (link_path.parent / linkname).resolve()
+    root_resolved = root.resolve()
+    if target != root_resolved and root_resolved not in target.parents:
+        raise DatasetError(f"symlink {relative} -> {linkname} escapes the extract")
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    if not link_path.exists() and not link_path.is_symlink():
+        link_path.symlink_to(linkname)
 
 
 def _safe_join(root: Path, relative: str) -> Path:
