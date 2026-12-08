@@ -156,6 +156,9 @@ jobs:
               # ASan/UBSan runtimes for the gcc-debug CI profile (ship with gcc-14).
               echo "int main(){}" | g++-14 -x c++ -fsanitize=address,undefined - -o /tmp/san-check
               ASAN_OPTIONS=detect_leaks=0 /tmp/san-check
+              aarch64-linux-gnu-g++-14 --version | head -1
+              qemu-aarch64 --version | head -1
+              command -v file
               command -v MicroXRCEAgent
               ros2 pkg prefix rmw_zenoh_cpp
               ros2 pkg prefix foxglove_bridge
@@ -186,6 +189,14 @@ jobs:
                 --no-remote \
                 --output-folder=/tmp/conan-check-\${p}
             done
+            echo '== aarch64-core'
+            conan install ./conan/core-only \
+              --profile:build=conan/profiles/gcc \
+              --profile:host=conan/profiles/aarch64-gcc \
+              --lockfile=conan/core-only/conan.lock \
+              --build=never \
+              --no-remote \
+              --output-folder=/tmp/conan-check-aarch64-core
           "
 
       - name: Push dev image

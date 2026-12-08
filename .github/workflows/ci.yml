@@ -104,6 +104,60 @@ jobs:
             ctest --test-dir ${{ matrix.build_dir }} --output-on-failure
           "
 
+  # Separate from the cpp matrix: core-only lock, aarch64 host profile, and
+  # cmake presets instead of `conan build` on the full graph.
+  aarch64:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if docker pull "${IMAGE}"; then
+              exit 0
+            fi
+            echo "image not ready (attempt ${attempt}/30); waiting 20s"
+            sleep 20
+          done
+          exit 1
+
+      - name: Cross-build kestrel_core and test under QEMU
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            ./scripts/ci-conan-prepare
+            conan install ./conan/core-only \
+              --profile:build=conan/profiles/gcc \
+              --profile:host=conan/profiles/aarch64-gcc \
+              --lockfile=conan/core-only/conan.lock \
+              --build=never \
+              --no-remote
+            cmake --preset aarch64-core
+            cmake --build --preset aarch64-core
+            file build/aarch64-core/kestrel_core_tests | grep -E 'ARM aarch64'
+            ctest --preset aarch64-core --output-on-failure
+          "
+
   lint:
     needs: [image, cpp]
     if: ${{ always() && needs.image.result == 'success' && !cancelled() }}
@@ -143,6 +197,8 @@ jobs:
             python3 scripts/check-no-ros-in-core
             python3 scripts/check-licenses
             python3 scripts/check-no-evo-import
+            python3 scripts/check-no-x86-intrinsics
+            python3 scripts/check-core-only-lock
             ./scripts/ci-conan-prepare
             conan install . \
               --profile:all=conan/profiles/gcc \

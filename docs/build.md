@@ -52,7 +52,7 @@ ctest --test-dir build/Debug --output-on-failure
 
 Inside the stored image, `--build=never --no-remote` makes a missing baked package fail immediately instead of silently compiling ONNX Runtime/OpenCV/GTSAM (hours). On a bare host without the baked cache, use `--build=missing` (and drop `--no-remote`) to build dependencies from source once.
 
-Each profile builds in its own tree: `build/Release` (`gcc`), `build/Debug` (`gcc-debug`), `build/clang-release` (`clang`), `build/clang-tsan-release` (`clang-tsan`) (selected by `tools.cmake.cmake_layout:build_folder_vars` in those profiles, so switching profiles never reuses stale CMake flag/compiler caches).
+Each profile builds in its own tree: `build/Release` (`gcc`), `build/Debug` (`gcc-debug`), `build/clang-release` (`clang`), `build/clang-tsan-release` (`clang-tsan`), `build/aarch64-release` (`aarch64-gcc`, generators only — the CMake binary dir is `build/aarch64-core`) (selected by `tools.cmake.cmake_layout:build_folder_vars` in those profiles, so switching profiles never reuses stale CMake flag/compiler caches).
 
 Profiles:
 
@@ -62,13 +62,40 @@ Profiles:
 | `gcc-debug` | Debug + ASan/UBSan | `*:build_type=Release` + `&:build_type=Debug` — reuses baked deps |
 | `clang` | Release, clang++-18 | `settings.compiler=gcc` so package IDs match |
 | `clang-tsan` | Release + TSan | Same package-id reuse as `clang` |
+| `aarch64-gcc` | Release, aarch64-linux-gnu-g++-14 | Host profile. Build profile is `gcc`. Eigen + Catch2 only |
+
+## aarch64 (QEMU)
+
+Cross-builds `kestrel_core` and runs Catch2 under `qemu-user`. This checks correctness (alignment, `char` signedness, Eigen's NEON paths). Do not report timings from QEMU.
+
+`KESTREL_CORE_ONLY` finds Eigen and Catch2 only. OpenCV, GTSAM, Ceres, onnxruntime, BehaviorTree, and DBoW3 are not cross-built. The default x86 profiles leave the option off.
+
+Inside the dev image (cross compiler and the aarch64 Conan cache are already installed):
+
+```sh
+conan install ./conan/core-only \
+  --profile:build=conan/profiles/gcc \
+  --profile:host=conan/profiles/aarch64-gcc \
+  --lockfile=conan/core-only/conan.lock \
+  --build=never \
+  --no-remote
+cmake --preset aarch64-core
+cmake --build --preset aarch64-core
+file build/aarch64-core/kestrel_core_tests   # must say "ARM aarch64"
+ctest --preset aarch64-core --output-on-failure
+```
+
+`CMAKE_CROSSCOMPILING_EMULATOR` is `qemu-aarch64 -L /usr/aarch64-linux-gnu`. Test discovery uses `DISCOVERY_MODE PRE_TEST` when cross-compiling, so ctest launches the binary through QEMU instead of discovering tests at build time.
+
+`conan/core-only/conan.lock` must keep the same eigen and catch2 recipe revisions as the root `conan.lock`. `scripts/check-core-only-lock` fails CI if they drift.
 
 ## CI (V0-5b)
 
 GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs:
 
 - C++: `gcc-debug` (ASan/UBSan) and `clang-tsan` via `conan build` + `--no-remote`
-- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`, `scripts/check-no-evo-import`
+- aarch64: core-only `conan install` (`--build=never`) then `cmake --preset aarch64-core` and `ctest` under QEMU. The job fails unless `file` reports `ARM aarch64` for `kestrel_core_tests`
+- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`, `scripts/check-no-evo-import`, `scripts/check-no-x86-intrinsics`, `scripts/check-core-only-lock`
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`
 - Python: `uv sync --locked --project kestrel_eval` and pytest for dataset tools and the evo wrapper (no ROS install, no dataset download)

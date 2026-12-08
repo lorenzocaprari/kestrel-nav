@@ -15,6 +15,9 @@ hash=$(
       conan.lock \
       conan/global.conf \
       conan/profiles/gcc \
+      conan/profiles/aarch64-gcc \
+      conan/core-only/conanfile.py \
+      conan/core-only/conan.lock \
       scripts/conan-export-recipes
     find conan/recipes -type f | sort | xargs -r sha256sum
   } | sha256sum | awk '{print substr($1, 1, 12)}'
