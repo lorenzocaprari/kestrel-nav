@@ -20,7 +20,8 @@ archives:
     url: https://vision.in.tum.de/tumvi/exported/euroc/512_16/dataset-room1_512_16.tar
     filename: dataset-room1_512_16.tar
     size_bytes: 1707110400
-    sha256: null  # filled after the local download in this change
+    # SHA-256 of the file downloaded for this change. Not copied from the publisher.
+    sha256: "20354392eab5cc82c9770ed29cf0130c5acce0db54a257571499008fb34c398f"
     md5_published: "51d2b8d93ee4ada47ec0b2d10115dcf8"
 
 sequences:

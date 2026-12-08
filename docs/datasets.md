@@ -48,7 +48,7 @@ EuRoC no longer publishes per-sequence zips. The official files are the ETH Rese
 
 Checksums are SHA-256 of the archive, not of a sequence folder. `sha256: null` means we have not hashed that file. The tool prints `unverified archive checksum` and does not invent a value. `md5_published` is the publisher's checksum (ETH bitstream metadata, or the TUM-VI `.tar.md5` sidecar). It is not what we verify.
 
-**EuRoC `sha256` is still null.** Fill it on the first real download of each room zip. Do not copy a hash from anywhere else.
+`dataset-room1_512_16.tar` SHA-256 `20354392eab5cc82c9770ed29cf0130c5acce0db54a257571499008fb34c398f` was computed from the file downloaded for this change (1 707 110 400 bytes). **EuRoC `sha256` is still null.** Fill it on the first real download of each room zip. Do not copy a hash from anywhere else.
 
 ## Topics
 

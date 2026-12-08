@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -8,8 +7,6 @@ import yaml
 
 from datasets.errors import ManifestError
 from datasets.manifest_lib import DEFAULT_MANIFEST, load_manifest
-
-_SHA = re.compile(r"[0-9a-f]{64}")
 
 
 def test_shipped_manifest_schema():
@@ -43,7 +40,7 @@ def test_shipped_manifest_schema():
     assert tum.md5_published == "51d2b8d93ee4ada47ec0b2d10115dcf8"
     assert hall.sha256 is None
     assert room.sha256 is None
-    assert tum.sha256 is None or _SHA.fullmatch(tum.sha256)
+    assert tum.sha256 == "20354392eab5cc82c9770ed29cf0130c5acce0db54a257571499008fb34c398f"
 
 
 def test_unknown_key_and_bad_archive_ref(tmp_path: Path):
