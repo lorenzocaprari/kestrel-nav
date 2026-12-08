@@ -43,10 +43,13 @@ jobs:
             conan_profile: gcc-debug
             build_dir: build/Debug
             asan: "1"
+            seccomp_unconfined: "0"
           - name: clang-tsan
             conan_profile: clang-tsan
             build_dir: build/clang-tsan-release
             asan: "0"
+            # TSan needs personality(ADDR_NO_RANDOMIZE); default seccomp blocks it.
+            seccomp_unconfined: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,6 +80,7 @@ jobs:
       - name: Conan install, build, test
         env:
           IMAGE: ${{ needs.image.outputs.image }}
+          CI_SECCOMP_UNCONFINED: ${{ matrix.seccomp_unconfined }}
         run: |
           set -euo pipefail
           chmod +x scripts/ci-in-image
