@@ -64,9 +64,10 @@ class KestrelNavConan(ConanFile):
         tc.cache_variables["CMAKE_EXPORT_COMPILE_COMMANDS"] = True
         # No C++ modules; GCC 14+ would inject -fmodules-ts otherwise.
         tc.cache_variables["CMAKE_CXX_SCAN_FOR_MODULES"] = False
-        # Imported Conan deps stay Release even when the consumer is Debug.
-        tc.cache_variables["CMAKE_MAP_IMPORTED_CONFIG_DEBUG"] = "Release"
-        tc.cache_variables["CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO"] = "Release"
+        # Do NOT map imported configs (CMAKE_MAP_IMPORTED_CONFIG_*). Deps are
+        # Release binaries, but CMakeDeps emits its files and IMPORTED_LOCATION_*
+        # properties under the consumer's build_type suffix (e.g. _DEBUG), so a
+        # Debug->Release map points CMake at an unset IMPORTED_LOCATION_RELEASE.
         # Profile consumer flags (user.kestrel:*) — not tools.build:*, so deps
         # keep stable package IDs and are not rebuilt with ASan/TSan.
         tc.extra_cxxflags = list(

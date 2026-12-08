@@ -41,6 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         g++-14 \
         gcc-14 \
         clang-18 \
+        libclang-rt-18-dev \
         clang-tidy-18 \
         clang-format-18 \
     && rm -rf /var/lib/apt/lists/*

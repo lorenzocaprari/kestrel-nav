@@ -150,6 +150,12 @@ jobs:
               test -d /opt/conan2/p
               rustc --version
               clang-18 --version | head -1
+              # TSan runtime for the clang-tsan CI profile (libclang-rt-18-dev).
+              test -f /usr/lib/llvm-18/lib/clang/18/lib/linux/libclang_rt.tsan-x86_64.a
+              test -f /usr/lib/llvm-18/lib/clang/18/lib/linux/libclang_rt.tsan_cxx-x86_64.a
+              # ASan/UBSan runtimes for the gcc-debug CI profile (ship with gcc-14).
+              echo "int main(){}" | g++-14 -x c++ -fsanitize=address,undefined - -o /tmp/san-check
+              ASAN_OPTIONS=detect_leaks=0 /tmp/san-check
               command -v MicroXRCEAgent
               ros2 pkg prefix rmw_zenoh_cpp
               ros2 pkg prefix foxglove_bridge
