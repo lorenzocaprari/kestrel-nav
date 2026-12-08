@@ -11,4 +11,6 @@ V0-4 skeleton. Rules live in the private roadmap AGENTS file until V0-8 copies t
 | `kestrel_bringup` | colcon / ament | Launch files and `config/<platform>.yaml`. |
 | `kestrel_guard` | Cargo | Separate safety-guard **process**; only path to PX4 EKF2. |
 
+Namespaces, frame prefixes, global ids, and time rules: [`conventions.md`](conventions.md).
+
 Message field names follow the draft in the private `architecture/interfaces.md`; freeze before V3.
