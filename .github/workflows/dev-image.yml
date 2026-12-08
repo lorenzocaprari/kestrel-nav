@@ -1,9 +1,20 @@
 name: Dev image
 
+# Single publisher of the deps-<hash> image. CI calls this workflow
+# (workflow_call) so every test job `needs:` it and cannot race the bake; it can
+# also be run by hand to force a rebuild. There are deliberately no
+# pull_request/push triggers: a second standalone run would bake the same tag.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      force_image_rebuild:
+        description: Rebuild and push even if the deps tag already exists
+        type: boolean
+        default: false
+    outputs:
+      image:
+        description: Dev image reference (deps-<hash> tag)
+        value: ${{ jobs.prepare-image.outputs.image }}
   workflow_dispatch:
     inputs:
       force_image_rebuild:
@@ -13,10 +24,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: dev-image-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
@@ -78,6 +85,12 @@ jobs:
             publish=false
           fi
           echo "publish=${publish}" >> "${GITHUB_OUTPUT}"
+          # A fork PR cannot publish, so downstream jobs could never pull a
+          # missing tag. Fail fast instead of burning hours on a useless bake.
+          if [ "${publish}" = "false" ] && ! docker buildx imagetools inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "::error::${IMAGE} is not published and fork PRs cannot publish it. A maintainer must publish it (run the Dev image workflow on a branch in this repo) and re-run CI."
+            exit 1
+          fi
 
       - name: Free disk space
         if: steps.image.outputs.rebuild == 'true'
@@ -115,6 +128,7 @@ jobs:
           "${args[@]}"
 
       - name: Acceptance
+        if: steps.image.outputs.rebuild == 'true' || github.event_name == 'workflow_dispatch'
         env:
           IMAGE: ${{ steps.select.outputs.image }}
           REBUILD: ${{ steps.image.outputs.rebuild }}
