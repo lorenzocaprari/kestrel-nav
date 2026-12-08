@@ -142,6 +142,7 @@ jobs:
             clang-format-18 --dry-run -Werror \"\${files[@]}\"
             python3 scripts/check-no-ros-in-core
             python3 scripts/check-licenses
+            python3 scripts/check-no-evo-import
             ./scripts/ci-conan-prepare
             conan install . \
               --profile:all=conan/profiles/gcc \
@@ -231,8 +232,8 @@ jobs:
             --event-handlers console_direct+
           colcon test-result --verbose
 
-  # V0-7 dataset tools are plain pytest: no ROS, no dataset download.
-  datasets:
+  # Dataset tools and the evo wrapper. evo runs as a separate process. No ROS, no dataset download.
+  python:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -241,9 +242,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: pytest
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Sync and test
         run: |
           set -euo pipefail
-          python3 -m venv .venv
-          .venv/bin/pip install --disable-pip-version-check -r kestrel_eval/datasets/requirements.txt
-          .venv/bin/pytest -q kestrel_eval/datasets/tests
+          uv sync --locked --project kestrel_eval
+          uv run --project kestrel_eval pytest -q kestrel_eval/datasets/tests kestrel_eval/eval/tests

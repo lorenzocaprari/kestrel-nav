@@ -30,6 +30,7 @@ __pycache__/
 .pixi/
 .uv/
 .python-version
+.worktrees/
 
 # Datasets, logs, weights (never commit).
 # kestrel_eval/datasets/ is source (download/convert tooling) and stays tracked.
