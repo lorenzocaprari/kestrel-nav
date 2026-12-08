@@ -230,3 +230,20 @@ jobs:
           colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup \
             --event-handlers console_direct+
           colcon test-result --verbose
+
+  # V0-7 dataset tools are plain pytest: no ROS, no dataset download.
+  datasets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: pytest
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -r kestrel_eval/datasets/requirements.txt
+          .venv/bin/pytest -q kestrel_eval/datasets/tests

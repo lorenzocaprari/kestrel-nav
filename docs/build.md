@@ -71,6 +71,7 @@ GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs
 - Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`
+- Dataset tooling: `pytest kestrel_eval/datasets/tests` (no ROS install, no dataset download)
 
 ## ROS packages (colcon)
 

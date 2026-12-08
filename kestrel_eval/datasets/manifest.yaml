@@ -1,0 +1,36 @@
+# Archives are the files we checksum. Sequences are what the CLIs take.
+# SHA-256 is computed by us on a full download. null means not yet hashed:
+# download.py warns and does not invent a value.
+# md5_published is the publisher's checksum (not verified, not computed here).
+
+archives:
+  machine_hall:
+    url: https://www.research-collection.ethz.ch/server/api/core/bitstreams/7b2419c1-62b5-4714-b7f8-485e5fe3e5fe/content
+    filename: machine_hall.zip
+    size_bytes: 12683729426
+    sha256: null  # TODO: fill on the first real download. Do not invent this.
+    md5_published: "363f5c2502b469cdd97ef85997714806"
+  vicon_room1:
+    url: https://www.research-collection.ethz.ch/server/api/core/bitstreams/02ecda9a-298f-498b-970c-b7c44334d880/content
+    filename: vicon_room1.zip
+    size_bytes: 6042263426
+    sha256: null  # TODO: fill on the first real download. Do not invent this.
+    md5_published: "5ce06b405827e453a82523d3ca9c2fd0"
+  tumvi_room1_512_16:
+    url: https://vision.in.tum.de/tumvi/exported/euroc/512_16/dataset-room1_512_16.tar
+    filename: dataset-room1_512_16.tar
+    size_bytes: 1707110400
+    # SHA-256 of the file downloaded for this change. Not copied from the publisher.
+    sha256: "20354392eab5cc82c9770ed29cf0130c5acce0db54a257571499008fb34c398f"
+    md5_published: "51d2b8d93ee4ada47ec0b2d10115dcf8"
+
+sequences:
+  MH_01_easy:
+    archive: machine_hall
+    member: MH_01_easy
+  V1_01_easy:
+    archive: vicon_room1
+    member: V1_01_easy
+  dataset-room1_512_16:
+    archive: tumvi_room1_512_16
+    member: dataset-room1_512_16

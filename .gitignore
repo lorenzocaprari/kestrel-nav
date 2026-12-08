@@ -31,11 +31,12 @@ __pycache__/
 .uv/
 .python-version
 
-# Datasets, logs, weights (never commit)
+# Datasets, logs, weights (never commit).
+# kestrel_eval/datasets/ is source (download/convert tooling) and stays tracked.
 **/*.mcap
-**/datasets/
 **/data/euroc/
 **/data/tumvi/
+kestrel-data/
 **/*.bag
 **/*.db3
 models/weights/
