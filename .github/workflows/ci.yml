@@ -45,7 +45,7 @@ jobs:
             asan: "1"
           - name: clang-tsan
             conan_profile: clang-tsan
-            build_dir: build/Release
+            build_dir: build/clang-tsan-release
             asan: "0"
     steps:
       - name: Checkout
@@ -86,12 +86,12 @@ jobs:
             conan install . \
               --profile:all=conan/profiles/${{ matrix.conan_profile }} \
               --lockfile=conan.lock \
-              --build=missing \
+              --build=never \
               --no-remote
             conan build . \
               --profile:all=conan/profiles/${{ matrix.conan_profile }} \
               --lockfile=conan.lock \
-              --build=missing \
+              --build=never \
               --no-remote
             if [ '${{ matrix.asan }}' = '1' ]; then
               export ASAN_OPTIONS=detect_leaks=1
@@ -142,12 +142,12 @@ jobs:
             conan install . \
               --profile:all=conan/profiles/gcc \
               --lockfile=conan.lock \
-              --build=missing \
+              --build=never \
               --no-remote
             conan build . \
               --profile:all=conan/profiles/gcc \
               --lockfile=conan.lock \
-              --build=missing \
+              --build=never \
               --no-remote
             mapfile -t sources < <(find kestrel_core kestrel_eval \
               \\( -name '*.cpp' -o -name '*.cc' \\) | sort)

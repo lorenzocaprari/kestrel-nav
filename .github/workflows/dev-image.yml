@@ -160,6 +160,28 @@ jobs:
               gz sim -s -r -v 1 --iterations 5 empty.sdf
             '
 
+      # Every CI profile must resolve from the baked Release cache. CI uses
+      # --build=never, so a profile whose dependency package IDs drift from the
+      # bake should fail here, before the image is published.
+      - name: Baked cache covers CI profiles
+        if: steps.image.outputs.rebuild == 'true'
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image
+          ./scripts/ci-in-image kestrel-nav:dev "
+            set -euo pipefail
+            ./scripts/ci-conan-prepare
+            for p in gcc gcc-debug clang clang-tsan; do
+              echo \"== \${p}\"
+              conan install . \
+                --profile:all=conan/profiles/\${p} \
+                --lockfile=conan.lock \
+                --build=never \
+                --no-remote \
+                --output-folder=/tmp/conan-check-\${p}
+            done
+          "
+
       - name: Push dev image
         if: steps.image.outputs.rebuild == 'true' && steps.image.outputs.publish == 'true'
         env:

@@ -21,6 +21,7 @@ build_type=Release
 [conf]
 tools.build:compiler_executables={"c": "clang-18", "cpp": "clang++-18"}
 tools.cmake.cmaketoolchain:generator=Ninja
+tools.cmake.cmake_layout:build_folder_vars=["const.clang","settings.build_type"]
 user.kestrel:cxxflags=["-stdlib=libstdc++"]
 user.kestrel:exelinkflags=["-stdlib=libstdc++"]
 user.kestrel:sharedlinkflags=["-stdlib=libstdc++"]

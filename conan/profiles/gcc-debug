@@ -2,6 +2,8 @@
 #
 # *:build_type=Release keeps the dependency package IDs identical to `gcc`,
 # so the baked image cache is reused. ORT/OpenCV/GTSAM are not rebuilt Debug.
+# `*` also matches the root consumer, so `&:build_type=Debug` (consumer only)
+# must come after it to keep the consumer Debug (build/Debug).
 # user.kestrel:* flags are applied in conanfile generate → CMakeToolchain.
 
 [settings]
@@ -13,6 +15,7 @@ compiler.libcxx=libstdc++11
 compiler.cppstd=23
 build_type=Debug
 *:build_type=Release
+&:build_type=Debug
 
 [conf]
 tools.build:compiler_executables={'c': 'gcc-14', 'cpp': 'g++-14'}

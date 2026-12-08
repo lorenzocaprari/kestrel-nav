@@ -15,6 +15,7 @@ build_type=Release
 [conf]
 tools.build:compiler_executables={"c": "clang-18", "cpp": "clang++-18"}
 tools.cmake.cmaketoolchain:generator=Ninja
+tools.cmake.cmake_layout:build_folder_vars=["const.clang-tsan","settings.build_type"]
 user.kestrel:cxxflags=["-O2", "-g", "-stdlib=libstdc++", "-fno-omit-frame-pointer", "-fsanitize=thread", "-fno-sanitize-recover=all"]
 user.kestrel:cflags=["-O2", "-g", "-fno-omit-frame-pointer", "-fsanitize=thread", "-fno-sanitize-recover=all"]
 user.kestrel:sharedlinkflags=["-stdlib=libstdc++", "-fsanitize=thread"]
