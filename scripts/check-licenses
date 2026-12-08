@@ -74,7 +74,7 @@ SPECIAL_NAMES = {
 
 
 def _should_scan(path: Path) -> bool:
-    if "target" in path.parts:
+    if "target" in path.parts or ".venv" in path.parts or "site-packages" in path.parts:
         return False
     if path.suffix.lower() in TEXT_SUFFIXES:
         return True

@@ -68,10 +68,10 @@ Profiles:
 GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs:
 
 - C++: `gcc-debug` (ASan/UBSan) and `clang-tsan` via `conan build` + `--no-remote`
-- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`
+- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`, `scripts/check-no-evo-import`
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`
-- Dataset tooling: `pytest kestrel_eval/datasets/tests` (no ROS install, no dataset download)
+- Python: `uv sync --locked --project kestrel_eval` and pytest for dataset tools and the evo wrapper (no ROS install, no dataset download)
 
 ## ROS packages (colcon)
 

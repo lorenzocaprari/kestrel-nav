@@ -6,9 +6,10 @@ The files themselves are not in git. We do not redistribute them.
 
 ## Setup
 
+One locked environment for the dataset tools and evaluation (`docs/eval.md`). Install [uv](https://docs.astral.sh/uv/), then from the repo root:
+
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -r kestrel_eval/datasets/requirements.txt
+uv sync --locked --project kestrel_eval
 ```
 
 Downloads and extracts go to `$KESTREL_DATA_DIR` (default `~/kestrel-data`):
@@ -23,10 +24,10 @@ $KESTREL_DATA_DIR/sequences/<sequence>/  # extracted ASL tree (mav0/...) and <se
 From the repo root:
 
 ```sh
-.venv/bin/python kestrel_eval/datasets/download.py dataset-room1_512_16
-.venv/bin/python kestrel_eval/datasets/to_mcap.py dataset-room1_512_16
-.venv/bin/python kestrel_eval/datasets/download.py MH_01_easy --from-archive /path/to/machine_hall.zip
-.venv/bin/python kestrel_eval/datasets/download.py V1_01_easy --from-dir /path/to/V1_01_easy
+uv run --project kestrel_eval python kestrel_eval/datasets/download.py dataset-room1_512_16
+uv run --project kestrel_eval python kestrel_eval/datasets/to_mcap.py dataset-room1_512_16
+uv run --project kestrel_eval python kestrel_eval/datasets/download.py MH_01_easy --from-archive /path/to/machine_hall.zip
+uv run --project kestrel_eval python kestrel_eval/datasets/download.py V1_01_easy --from-dir /path/to/V1_01_easy
 ```
 
 `download.py <sequence>` is idempotent. A partial file `*.partial` is resumed with HTTP Range. The archive is hashed once and reused for every sequence that names it, so a second sequence in the same room does not download the zip again.
@@ -86,9 +87,8 @@ We do not redistribute either dataset. The cache stays outside git (`kestrel-dat
 ## Tests
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -r kestrel_eval/datasets/requirements.txt
-.venv/bin/pytest -q kestrel_eval/datasets/tests
+uv sync --locked --project kestrel_eval
+uv run --project kestrel_eval pytest -q kestrel_eval/datasets/tests kestrel_eval/eval/tests
 ```
 
 The tests build a tiny ASL fixture and a synthetic room zip. They do not download EuRoC or TUM-VI. CI runs the same pytest job and does not cache a real subset (that is V1-9).

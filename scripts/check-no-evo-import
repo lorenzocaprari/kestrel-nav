@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Fail if first-party text imports the evo package.
+
+The tool is GPL and is allowed only as a separate process. Documentation
+under docs/ may discuss that rule; this script does not scan docs/.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+SKIP_DIRS = {
+    ".git",
+    ".venv",
+    "venv",
+    ".uv",
+    ".worktrees",
+    "__pycache__",
+    "node_modules",
+    "build",
+    "target",
+    "docs",
+}
+
+SKIP_FILES = {"uv.lock"}
+
+_PATTERN = re.compile(
+    r"\b(?:" + "import" + r"|" + "from" + r")\s+" + "evo" + r"\b"
+)
+
+
+def main() -> int:
+    failures: list[str] = []
+    for dirpath, dirnames, filenames in os_walk_sorted(ROOT):
+        for name in filenames:
+            if name in SKIP_FILES:
+                continue
+            path = dirpath / name
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            if _PATTERN.search(text):
+                failures.append(str(path.relative_to(ROOT)))
+
+    if failures:
+        print("evo import check failed:", file=sys.stderr)
+        for item in failures:
+            print(f"  {item}", file=sys.stderr)
+        return 1
+
+    print("evo import check: ok")
+    return 0
+
+
+def os_walk_sorted(root: Path):
+    stack = [root]
+    while stack:
+        current = stack.pop()
+        try:
+            children = list(current.iterdir())
+        except OSError:
+            continue
+        dirnames = sorted(
+            (child for child in children if child.is_dir() and child.name not in SKIP_DIRS),
+            reverse=True,
+        )
+        filenames = sorted(child.name for child in children if child.is_file())
+        yield current, [path.name for path in dirnames], filenames
+        stack.extend(dirnames)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
