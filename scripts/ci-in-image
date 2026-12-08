@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run a command inside the pinned CI/dev image with the repo and Conan cache mounted.
+# Run a command inside the pinned CI/dev image with the repo mounted.
+# Uses the image's baked CONAN_HOME=/opt/conan2 (do not overlay a host cache).
 set -euo pipefail
 image=${1:?image tag required}
 shift
@@ -8,11 +9,18 @@ if [[ $# -lt 1 ]]; then
   exit 2
 fi
 
-mkdir -p "${HOME}/.conan2"
+# TSan calls personality(ADDR_NO_RANDOMIZE), which Docker's default seccomp
+# profile blocks (moby/moby#43011). Opt in per job: CI_SECCOMP_UNCONFINED=1.
+extra_args=()
+if [[ "${CI_SECCOMP_UNCONFINED:-0}" == "1" ]]; then
+  extra_args+=(--security-opt seccomp=unconfined)
+fi
+
 docker run --rm --user 0 \
+  "${extra_args[@]}" \
   --cap-add=SYS_NICE --cap-add=IPC_LOCK \
   -e CARGO_TERM_COLOR="${CARGO_TERM_COLOR:-always}" \
+  -e CONAN_HOME=/opt/conan2 \
   -v "${PWD}:/workspace" -w /workspace \
-  -v "${HOME}/.conan2:/root/.conan2" \
   "${image}" \
   bash -lc "$*"

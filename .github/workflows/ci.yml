@@ -23,85 +23,38 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Builds and publishes the deps-<hash> image when the tag is missing (cheap
+  # no-op when it exists). Test jobs need it, so they cannot race the bake.
   image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      image: ${{ steps.select.outputs.image }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Resolve image reference
-        id: select
-        run: |
-          set -euo pipefail
-          owner_lc="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
-          echo "image=$(./docker/image-tag.sh "${owner_lc}")" >> "${GITHUB_OUTPUT}"
-
-      - name: Log into ${{ env.REGISTRY }}
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Pull dependency image
-        env:
-          IMAGE: ${{ steps.select.outputs.image }}
-        run: |
-          set -euo pipefail
-          # When Dockerfile inputs change, prepare-image publishes a new tag
-          # concurrently. Retry until the manifest exists.
-          for attempt in $(seq 1 30); do
-            if docker pull "${IMAGE}"; then
-              exit 0
-            fi
-            echo "image not ready (attempt ${attempt}/30); waiting 20s"
-            sleep 20
-          done
-          echo "failed to pull ${IMAGE}" >&2
-          exit 1
+    uses: ./.github/workflows/dev-image.yml
+    permissions:
+      contents: read
+      packages: write
 
   cpp:
     needs: image
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          # PR gate: gcc only. Clang / ASan / TSan return after Conan packages
-          # are baked into the image (nesso build-env style); rebuilding the
-          # full graph per sanitizer cell exhausts runner disk today.
           - name: gcc-debug
-            conan_profile: gcc
-            cmake_preset: debug
+            conan_profile: gcc-debug
+            build_dir: build/Debug
+            asan: "1"
+            seccomp_unconfined: "0"
+          - name: clang-tsan
+            conan_profile: clang-tsan
+            build_dir: build/clang-tsan-release
+            asan: "0"
+            # TSan needs personality(ADDR_NO_RANDOMIZE); default seccomp blocks it.
+            seccomp_unconfined: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Free host disk space
-        run: |
-          set -euo pipefail
-          df -h /
-          sudo rm -rf \
-            /usr/local/lib/android \
-            /usr/share/dotnet \
-            /opt/ghc \
-            /usr/local/.ghcup \
-            /usr/share/swift \
-            /usr/local/share/powershell \
-            /usr/lib/jvm \
-            /opt/hostedtoolcache/CodeQL \
-            /opt/hostedtoolcache/go \
-            /opt/hostedtoolcache/PyPy || true
-          sudo docker system prune -af || true
-          df -h /
 
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -124,17 +77,10 @@ jobs:
           done
           exit 1
 
-      - name: Cache Conan
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.conan2
-          key: conan-${{ matrix.conan_profile }}-${{ hashFiles('conan.lock', 'conanfile.py', 'conan/recipes/**') }}
-          restore-keys: |
-            conan-${{ matrix.conan_profile }}-
-
       - name: Conan install, build, test
         env:
           IMAGE: ${{ needs.image.outputs.image }}
+          CI_SECCOMP_UNCONFINED: ${{ matrix.seccomp_unconfined }}
         run: |
           set -euo pipefail
           chmod +x scripts/ci-in-image
@@ -143,45 +89,31 @@ jobs:
             ./scripts/ci-conan-prepare
             conan install . \
               --profile:all=conan/profiles/${{ matrix.conan_profile }} \
-              --build=missing \
               --lockfile=conan.lock \
-              -of build/conan
-            # Drop transient build/source trees; keep installed packages.
-            conan cache clean '*' --build --source --download || true
-            cmake --preset ${{ matrix.cmake_preset }}
-            cmake --build --preset ${{ matrix.cmake_preset }}
-            ctest --preset ${{ matrix.cmake_preset }} --output-on-failure
+              --build=never \
+              --no-remote
+            conan build . \
+              --profile:all=conan/profiles/${{ matrix.conan_profile }} \
+              --lockfile=conan.lock \
+              --build=never \
+              --no-remote
+            if [ '${{ matrix.asan }}' = '1' ]; then
+              export ASAN_OPTIONS=detect_leaks=1
+              export UBSAN_OPTIONS=print_stacktrace=1
+            fi
+            ctest --test-dir ${{ matrix.build_dir }} --output-on-failure
           "
 
   lint:
-    # After cpp so the gcc Conan cache is warm. Still run if cpp failed.
     needs: [image, cpp]
     if: ${{ always() && needs.image.result == 'success' && !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Free host disk space
-        run: |
-          set -euo pipefail
-          df -h /
-          sudo rm -rf \
-            /usr/local/lib/android \
-            /usr/share/dotnet \
-            /opt/ghc \
-            /usr/local/.ghcup \
-            /usr/share/swift \
-            /usr/local/share/powershell \
-            /usr/lib/jvm \
-            /opt/hostedtoolcache/CodeQL \
-            /opt/hostedtoolcache/go \
-            /opt/hostedtoolcache/PyPy || true
-          sudo docker system prune -af || true
-          df -h /
 
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -196,14 +128,6 @@ jobs:
         run: |
           set -euo pipefail
           docker pull "${IMAGE}"
-
-      - name: Cache Conan
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.conan2
-          key: conan-gcc-${{ hashFiles('conan.lock', 'conanfile.py', 'conan/recipes/**') }}
-          restore-keys: |
-            conan-gcc-
 
       - name: Format, policy, clang-tidy
         env:
@@ -221,15 +145,17 @@ jobs:
             ./scripts/ci-conan-prepare
             conan install . \
               --profile:all=conan/profiles/gcc \
-              --build=missing \
               --lockfile=conan.lock \
-              -of build/conan
-            conan cache clean '*' --build --source --download || true
-            cmake --preset debug
-            cmake --build --preset debug
+              --build=never \
+              --no-remote
+            conan build . \
+              --profile:all=conan/profiles/gcc \
+              --lockfile=conan.lock \
+              --build=never \
+              --no-remote
             mapfile -t sources < <(find kestrel_core kestrel_eval \
               \\( -name '*.cpp' -o -name '*.cc' \\) | sort)
-            clang-tidy-18 -p build/debug \"\${sources[@]}\"
+            clang-tidy-18 -p build/Release \"\${sources[@]}\"
           "
 
   rust:

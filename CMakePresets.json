@@ -11,9 +11,9 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "toolchainFile": "${sourceDir}/build/conan/conan_toolchain.cmake",
+      "toolchainFile": "${sourceDir}/build/Release/generators/conan_toolchain.cmake",
       "cacheVariables": {
-        "CMAKE_PREFIX_PATH": "${sourceDir}/build/conan",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/Release/generators",
         "CMAKE_CXX_STANDARD": "23",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "KESTREL_BUILD_TESTING": "ON",

@@ -1,3 +1,7 @@
+# GCC 14, C++23, Release. Baked into the GHCR image (CONAN_HOME=/opt/conan2).
+# Sanitizer / Debug variants reuse this package graph via *:build_type=Release
+# and consumer-only user.kestrel:* flags.
+
 [settings]
 os=Linux
 arch=x86_64
