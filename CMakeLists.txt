@@ -57,6 +57,7 @@ if(KESTREL_BUILD_TESTING)
     include(Catch)
 
     add_executable(kestrel_core_tests
+        kestrel_core/test/keyframe_id_test.cpp
         kestrel_core/test/version_test.cpp
     )
     target_link_libraries(kestrel_core_tests
