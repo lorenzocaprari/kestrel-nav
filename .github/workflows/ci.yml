@@ -56,6 +56,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -116,6 +121,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -168,6 +178,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
 
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -263,30 +278,50 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    container:
-      image: ${{ needs.image.outputs.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      options: --user 0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: colcon build and test
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
         run: |
           set -euo pipefail
-          # ROS setup scripts are not nounset-safe.
-          set +u
-          # shellcheck disable=SC1091
-          source /opt/ros/jazzy/setup.bash
-          set -u
-          colcon build --paths kestrel_msgs kestrel_ros kestrel_bringup
-          colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup \
-            --event-handlers console_direct+
-          colcon test-result --verbose
+          docker pull "${IMAGE}"
+
+      - name: colcon build and test
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image
+          # Pull happens on the host after the disk cleanup. A job-level
+          # container would pull before any step and fill the runner.
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            set +u
+            # shellcheck disable=SC1091
+            source /opt/ros/jazzy/setup.bash
+            set -u
+            colcon build --paths kestrel_msgs kestrel_ros kestrel_bringup
+            colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup \
+              --event-handlers console_direct+
+            colcon test-result --verbose
+          "
 
   # Dataset tools and the evo wrapper. evo runs as a separate process. No ROS, no dataset download.
   python:
