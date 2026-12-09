@@ -427,6 +427,8 @@ jobs:
           docker rmi "${SYFT_IMAGE}"
           chmod +x /tmp/syft
           mkdir -p sbom
+          # ci-in-image runs as root, so this directory is not writable by the runner.
+          sudo chown -R "$(id -u):$(id -g)" sbom
           docker run --rm --user 0 \
             -v /tmp/syft:/syft:ro \
             --entrypoint /syft \
