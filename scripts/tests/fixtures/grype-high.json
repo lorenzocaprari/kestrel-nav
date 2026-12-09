@@ -1,0 +1,12 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2024-0003",
+        "severity": "High",
+        "fix": {"versions": ["9.9.9"], "state": "fixed"}
+      },
+      "artifact": {"name": "libbaz", "version": "3.1.0"}
+    }
+  ]
+}

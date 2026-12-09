@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Fail when security/vuln-allowlist.yaml is malformed or an entry is expired (V0-11)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from vuln_allowlist import parse_allowlist, schema_failures  # noqa: E402
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("allowlist", type=Path)
+    parser.add_argument("--today", help="UTC date YYYY-MM-DD (tests)")
+    args = parser.parse_args(argv)
+
+    today = _today(args.today)
+    try:
+        text = args.allowlist.read_text(encoding="utf-8")
+        entries = parse_allowlist(text)
+    except (OSError, ValueError) as exc:
+        print(f"allow-list check failed: {exc}", file=sys.stderr)
+        return 1
+
+    failures = schema_failures(entries, today)
+    if failures:
+        print("allow-list check failed:", file=sys.stderr)
+        for item in failures:
+            print(f"  {item}", file=sys.stderr)
+        return 1
+
+    print(f"allow-list check: ok ({len(entries)} entries)")
+    return 0
+
+
+def _today(raw: str | None) -> date:
+    if raw is None:
+        return datetime.now(timezone.utc).date()
+    return date.fromisoformat(raw)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -358,4 +358,148 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked --project kestrel_eval
-          uv run --project kestrel_eval pytest -q kestrel_eval/datasets/tests kestrel_eval/eval/tests
+          uv run --project kestrel_eval pytest -q kestrel_eval/datasets/tests kestrel_eval/eval/tests scripts/tests
+
+  # Parallel with the test jobs. A CVE does not invalidate those results.
+  # Add this job name as a required check in the branch rules by hand.
+  supply-chain:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check vulnerability allow-list
+        run: python3 scripts/check-vuln-allowlist security/vuln-allowlist.yaml
+
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if docker pull "${IMAGE}"; then
+              exit 0
+            fi
+            echo "image not ready (attempt ${attempt}/30); waiting 20s"
+            sleep 20
+          done
+          exit 1
+
+      - name: Conan CycloneDX SBOMs
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image scripts/conan-sbom
+          ./scripts/ci-in-image "${IMAGE}" ./scripts/conan-sbom sbom
+
+      # Host `syft <image>` docker-saves a second full copy and fills the runner.
+      # Run the same Syft v1.57.2 binary inside the image that is already local.
+      - name: Image CycloneDX SBOM
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          SYFT_IMAGE: anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+        run: |
+          set -euo pipefail
+          docker pull "${SYFT_IMAGE}"
+          cid="$(docker create "${SYFT_IMAGE}")"
+          docker cp "${cid}:/syft" /tmp/syft
+          docker rm "${cid}"
+          docker rmi "${SYFT_IMAGE}"
+          chmod +x /tmp/syft
+          mkdir -p sbom
+          # ci-in-image runs as root, so this directory is not writable by the runner.
+          sudo chown -R "$(id -u):$(id -g)" sbom
+          docker run --rm --user 0 \
+            -v /tmp/syft:/syft:ro \
+            --entrypoint /syft \
+            "${IMAGE}" \
+            dir:/ --exclude './syft' \
+            --override-default-catalogers image \
+            -o cyclonedx-json@1.6 > sbom/image.cdx.json
+
+      - name: Python and Rust CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json@1.6
+          output-file: sbom/repo.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: Scan image SBOM
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/image.cdx.json
+          fail-build: false
+          output-format: json
+          output-file: sbom/grype-image.json
+
+      - name: Scan repository SBOM
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/repo.cdx.json
+          fail-build: false
+          output-format: json
+          output-file: sbom/grype-repo.json
+
+      - name: Scan Conan SBOMs
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/conan-root.cdx.json
+          fail-build: false
+          output-format: json
+          output-file: sbom/grype-conan-root.json
+
+      - name: Scan core-only Conan SBOM
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/conan-core-only.cdx.json
+          fail-build: false
+          output-format: json
+          output-file: sbom/grype-conan-core.json
+
+      - name: Apply CVE policy
+        run: |
+          set -euo pipefail
+          set +e
+          python3 scripts/check-cve-report \
+            --allowlist security/vuln-allowlist.yaml \
+            --grype sbom/grype-image.json sbom/grype-repo.json \
+              sbom/grype-conan-root.json sbom/grype-conan-core.json \
+            --summary sbom/summary.md
+          status=$?
+          set -e
+          if [[ -f sbom/summary.md ]]; then
+            cat sbom/summary.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          exit "${status}"
+
+      - name: Upload SBOMs and CVE report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: supply-chain
+          path: sbom/
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,12 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2024-0002",
+        "severity": "Critical",
+        "fix": {"versions": [], "state": "not-fixed"}
+      },
+      "artifact": {"name": "libbar", "version": "1.0.0"}
+    }
+  ]
+}

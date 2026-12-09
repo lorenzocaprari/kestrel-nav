@@ -98,7 +98,8 @@ GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs
 - Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`, `scripts/check-no-evo-import`, `scripts/check-no-x86-intrinsics`, `scripts/check-core-only-lock`
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`
-- Python: `uv sync --locked --project kestrel_eval` and pytest for dataset tools and the evo wrapper (no ROS install, no dataset download)
+- Python: `uv sync --locked --project kestrel_eval` and pytest for dataset tools, the evo wrapper, and `scripts/tests` (no ROS install, no dataset download)
+- Supply chain: CycloneDX SBOMs and a CVE report, parallel with the test jobs. See [supply-chain.md](supply-chain.md)
 
 ## ROS packages (colcon)
 
