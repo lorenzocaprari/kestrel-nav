@@ -4,7 +4,7 @@ GPS-denied navigation for PX4 quadrotors: stereo + IMU visual-inertial odometry,
 
 **Civilian use only. No weapons, targeting or military use.**
 
-This repository is the Kestrel Nav monorepo (kestrel_core, kestrel_ros, kestrel_msgs, kestrel_guard, kestrel_bringup, kestrel_eval). It stays private until the public-release gate (see the private roadmap).
+This repository is the Kestrel Nav monorepo (kestrel_core, kestrel_ros, kestrel_msgs, kestrel_guard, kestrel_bringup, kestrel_eval).
 
 ## Status
 
@@ -12,4 +12,4 @@ V0 foundations. Development targets Ubuntu 24.04 + ROS 2 Jazzy + Gazebo Harmonic
 
 ## License
 
-Proprietary / not yet published. Intended open-source license for Kestrel Nav is Apache-2.0 at public release (pending).
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).

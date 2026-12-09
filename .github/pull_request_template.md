@@ -1,7 +1,3 @@
-## Plan id
-
-<!-- e.g. V0-1 -->
-
 ## What changed
 
 ## How verified

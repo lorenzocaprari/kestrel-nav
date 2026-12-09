@@ -1,4 +1,4 @@
-"""Smoke: every interface file from architecture/interfaces.md is present."""
+"""Smoke: every expected message interface file is present."""
 
 from pathlib import Path
 
