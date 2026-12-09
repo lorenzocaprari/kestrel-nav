@@ -234,45 +234,61 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      RUSTUP_HOME: /root/.rustup
-      CARGO_HOME: /root/.cargo
-      PATH: /root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-    container:
-      image: ${{ needs.image.outputs.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      options: --user 0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker pull "${IMAGE}"
+
       - name: Cache cargo
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            /root/.cargo/registry
-            /root/.cargo/git
-            /root/.cargo/bin
+            .ci-cargo/registry
+            .ci-cargo/git
+            .ci-cargo/bin
             kestrel_guard/target
           key: cargo-${{ hashFiles('kestrel_guard/Cargo.lock', 'kestrel_guard/deny.toml') }}
 
-      - name: cargo test
-        run: cargo test --manifest-path kestrel_guard/Cargo.toml --locked
-
-      - name: cargo clippy
-        run: cargo clippy --manifest-path kestrel_guard/Cargo.toml --locked -- -D warnings
-
-      - name: cargo deny
+      - name: cargo test, clippy, deny
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
         run: |
           set -euo pipefail
-          if ! command -v cargo-deny >/dev/null 2>&1; then
-            cargo install cargo-deny --locked
-          fi
-          cargo deny --manifest-path kestrel_guard/Cargo.toml check
+          chmod +x scripts/ci-in-image
+          # Same reason as the ROS job: a job-level container pulls before
+          # the disk cleanup and the runner runs out of space.
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            export PATH=\"/root/.cargo/bin:\${PATH}\"
+            export RUSTUP_HOME=/root/.rustup
+            export CARGO_HOME=/workspace/.ci-cargo
+            cargo test --manifest-path kestrel_guard/Cargo.toml --locked
+            cargo clippy --manifest-path kestrel_guard/Cargo.toml --locked -- -D warnings
+            if [ ! -x \"\${CARGO_HOME}/bin/cargo-deny\" ]; then
+              cargo install cargo-deny --locked
+            fi
+            cargo deny --manifest-path kestrel_guard/Cargo.toml check
+          "
 
   ros:
     needs: image
