@@ -434,6 +434,7 @@ jobs:
             --entrypoint /syft \
             "${IMAGE}" \
             dir:/ --exclude './syft' \
+            --override-default-catalogers image \
             -o cyclonedx-json@1.6 > sbom/image.cdx.json
 
       - name: Python and Rust CycloneDX SBOM

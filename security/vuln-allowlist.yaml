@@ -1,3 +1,95 @@
 # Accepted CVE findings. Each entry needs id, package, reason, owner, and
 # expires (YYYY-MM-DD, UTC). An expired entry fails scripts/check-vuln-allowlist.
-entries: []
+#
+# These packages are installed by the ros:jazzy dev image. They are not pins in
+# conan.lock, uv.lock, or Cargo.lock. Drop an entry when an image rebuild
+# ships a patched package.
+entries:
+  - id: GHSA-9v8h-qqgm-4m35
+    package: brotli
+    reason: "python3-brotli 1.1.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+
+  - id: GHSA-ffc3-869f-jxw9
+    package: pyjwt
+    reason: "python3-jwt 2.7.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+
+  - id: CVE-2026-112393
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: CVE-2026-112398
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: CVE-2026-112403
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: CVE-2026-112900
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: CVE-2026-112902
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: CVE-2026-54058
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GHSA-332p-7hrc-92wf
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GHSA-5x8w-8jj5-q52h
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GHSA-8g5g-8vmr-9782
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GHSA-w889-685w-c8fh
+    package: pillow
+    reason: "python3-pil 10.2.0 is installed by the ros:jazzy image. A patched package needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+
+  - id: GO-2024-2887
+    package: stdlib
+    reason: "/usr/sbin/gosu in the ros:jazzy image is built with Go 1.22.2. It is not on the navigation path. A newer gosu needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GO-2025-3563
+    package: stdlib
+    reason: "/usr/sbin/gosu in the ros:jazzy image is built with Go 1.22.2. It is not on the navigation path. A newer gosu needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GO-2026-4337
+    package: stdlib
+    reason: "/usr/sbin/gosu in the ros:jazzy image is built with Go 1.22.2. It is not on the navigation path. A newer gosu needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GO-2026-6604
+    package: stdlib
+    reason: "/usr/sbin/gosu in the ros:jazzy image is built with Go 1.22.2. It is not on the navigation path. A newer gosu needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
+  - id: GO-2026-6612
+    package: stdlib
+    reason: "/usr/sbin/gosu in the ros:jazzy image is built with Go 1.22.2. It is not on the navigation path. A newer gosu needs an image rebuild."
+    owner: Lorenzo Caprari
+    expires: 2027-03-09
