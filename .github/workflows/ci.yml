@@ -433,7 +433,7 @@ jobs:
             -v /tmp/syft:/syft:ro \
             --entrypoint /syft \
             "${IMAGE}" \
-            dir:/ --exclude '/syft' \
+            dir:/ --exclude './syft' \
             -o cyclonedx-json@1.6 > sbom/image.cdx.json
 
       - name: Python and Rust CycloneDX SBOM
