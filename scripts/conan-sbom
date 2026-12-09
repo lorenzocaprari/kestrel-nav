@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# CycloneDX 1.6 SBOMs for the root lockfile and the core-only lockfile (V0-11).
+# Uses Conan 2.34's cyclone_1.6 deployer. Profiles share recipe revisions;
+# the gcc profile is enough for both graphs.
+set -euo pipefail
+
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+cd "$root"
+out=${1:-sbom}
+mkdir -p "$out"
+
+if ! conan --version | grep -q 'Conan version 2\.'; then
+  echo "conan-sbom: need Conan 2 (image pin is 2.34)" >&2
+  exit 1
+fi
+
+./scripts/ci-conan-prepare
+
+generate() {
+  local label=$1
+  local path=$2
+  local lock=$3
+  local dest=$4
+  local folder produced
+  folder=$(mktemp -d)
+  conan install "$path" \
+    --profile:all=conan/profiles/gcc \
+    --lockfile="$lock" \
+    --deployer=cyclone_1.6 \
+    --deployer-folder="$folder" \
+    --build=never \
+    --no-remote
+  produced=$(find "$folder" -name 'sbom-cyclonedx-*.json' -print -quit)
+  if [[ -z "$produced" ]]; then
+    rm -rf "$folder"
+    echo "conan-sbom: ${label} produced no CycloneDX file" >&2
+    exit 1
+  fi
+  python3 "$root/scripts/normalize_conan_sbom.py" "$produced" "$dest"
+  rm -rf "$folder"
+}
+
+generate root . conan.lock "$out/conan-root.cdx.json"
+generate core-only ./conan/core-only conan/core-only/conan.lock "$out/conan-core-only.cdx.json"

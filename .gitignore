@@ -15,6 +15,7 @@ out/
 CMakeUserPresets.json
 conan/tmp/
 graph_info.json
+sbom/
 
 # ROS / colcon
 COLCON_IGNORE
