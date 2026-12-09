@@ -24,6 +24,32 @@ std::string text_of(KeyframeId id)
     return {buf.data(), *n};
 }
 
+// Shifts of uint8_t, not memcpy and not char: host endianness and char
+// signedness (x86 signed, ARM unsigned) must not change the packed word.
+[[nodiscard]] constexpr std::array<std::uint8_t, 8> to_u8_bytes(std::uint64_t packed) noexcept
+{
+    return {
+        static_cast<std::uint8_t>((packed >> 56U) & 0xFFU),
+        static_cast<std::uint8_t>((packed >> 48U) & 0xFFU),
+        static_cast<std::uint8_t>((packed >> 40U) & 0xFFU),
+        static_cast<std::uint8_t>((packed >> 32U) & 0xFFU),
+        static_cast<std::uint8_t>((packed >> 24U) & 0xFFU),
+        static_cast<std::uint8_t>((packed >> 16U) & 0xFFU),
+        static_cast<std::uint8_t>((packed >> 8U) & 0xFFU),
+        static_cast<std::uint8_t>(packed & 0xFFU),
+    };
+}
+
+[[nodiscard]] constexpr std::uint64_t from_u8_bytes(std::array<std::uint8_t, 8> bytes) noexcept
+{
+    std::uint64_t value = 0;
+    for (std::uint8_t const byte : bytes)
+    {
+        value = (value << 8U) | byte;
+    }
+    return value;
+}
+
 } // namespace
 
 TEST_CASE("pack and unpack round trip", "[core][keyframe_id]")
@@ -155,4 +181,34 @@ TEST_CASE("format then parse round trips", "[core][keyframe_id]")
         auto const id = KeyframeId::from_packed(packed);
         CHECK(kestrel::parse_keyframe_id(text_of(id)).value() == id);
     }
+}
+
+TEST_CASE("packing is shifts, so it does not depend on host endianness", "[core][keyframe_id]")
+{
+    constexpr std::uint16_t drone = 0x80FF;
+    constexpr std::uint64_t seq = 0x80ABCDEF0123ULL;
+    constexpr auto id = KeyframeId::pack(drone, seq);
+    static_assert(id.has_value());
+    static_assert(id->packed() == ((std::uint64_t{drone} << kestrel::KeyframeSeqBits) | seq));
+    static_assert(id->drone() == drone);
+    static_assert(id->seq() == seq);
+    static_assert(from_u8_bytes(to_u8_bytes(id->packed())) == id->packed());
+    CHECK(KeyframeId::from_packed(from_u8_bytes(to_u8_bytes(id->packed()))) == *id);
+}
+
+TEST_CASE("byte round trip uses uint8_t, not plain char", "[core][keyframe_id]")
+{
+    // 0x80 as signed char is negative. Promoting that to uint64_t sign-extends
+    // on every ABI; plain char would do the same only where char is signed.
+    constexpr auto signed_high = static_cast<signed char>(0x80);
+    static_assert(static_cast<std::uint64_t>(signed_high) != 0x80U);
+    static_assert(std::uint64_t{static_cast<std::uint8_t>(signed_high)} == 0x80U);
+
+    constexpr auto id = KeyframeId::pack(0x80FF, 0x80ABCDEF0123ULL);
+    static_assert(id.has_value());
+    constexpr auto bytes = to_u8_bytes(id->packed());
+    static_assert(bytes[0] == 0x80);
+    static_assert(from_u8_bytes(bytes) == id->packed());
+    CHECK(KeyframeId::from_packed(from_u8_bytes(bytes)).drone() == 0x80FF);
+    CHECK(KeyframeId::from_packed(from_u8_bytes(bytes)).seq() == 0x80ABCDEF0123ULL);
 }

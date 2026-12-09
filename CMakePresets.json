@@ -89,6 +89,24 @@
         "CMAKE_EXE_LINKER_FLAGS_INIT": "--coverage",
         "CMAKE_SHARED_LINKER_FLAGS_INIT": "--coverage"
       }
+    },
+    {
+      "name": "aarch64-core",
+      "displayName": "aarch64 core (QEMU)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/aarch64-core",
+      "toolchainFile": "${sourceDir}/build/aarch64-release/generators/conan_toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/aarch64-release/generators",
+        "CMAKE_CXX_STANDARD": "23",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "KESTREL_BUILD_TESTING": "ON",
+        "KESTREL_CORE_ONLY": "ON",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "aarch64-linux-gnu-gcc-14",
+        "CMAKE_CXX_COMPILER": "aarch64-linux-gnu-g++-14",
+        "CMAKE_CROSSCOMPILING_EMULATOR": "qemu-aarch64;-L;/usr/aarch64-linux-gnu"
+      }
     }
   ],
   "buildPresets": [
@@ -97,7 +115,8 @@
     { "name": "clang-debug", "configurePreset": "clang-debug" },
     { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
     { "name": "tsan", "configurePreset": "tsan" },
-    { "name": "coverage", "configurePreset": "coverage" }
+    { "name": "coverage", "configurePreset": "coverage" },
+    { "name": "aarch64-core", "configurePreset": "aarch64-core" }
   ],
   "testPresets": [
     {
@@ -132,6 +151,11 @@
     {
       "name": "coverage",
       "configurePreset": "coverage",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "aarch64-core",
+      "configurePreset": "aarch64-core",
       "output": { "outputOnFailure": true }
     }
   ]

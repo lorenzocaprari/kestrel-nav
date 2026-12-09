@@ -56,6 +56,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -104,6 +109,65 @@ jobs:
             ctest --test-dir ${{ matrix.build_dir }} --output-on-failure
           "
 
+  # Separate from the cpp matrix: core-only lock, aarch64 host profile, and
+  # cmake presets instead of `conan build` on the full graph.
+  aarch64:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if docker pull "${IMAGE}"; then
+              exit 0
+            fi
+            echo "image not ready (attempt ${attempt}/30); waiting 20s"
+            sleep 20
+          done
+          exit 1
+
+      - name: Cross-build kestrel_core and test under QEMU
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            ./scripts/ci-conan-prepare
+            conan install ./conan/core-only \
+              --profile:build=conan/profiles/gcc \
+              --profile:host=conan/profiles/aarch64-gcc \
+              --lockfile=conan/core-only/conan.lock \
+              --build=never \
+              --no-remote
+            cmake --preset aarch64-core
+            cmake --build --preset aarch64-core
+            file build/aarch64-core/kestrel_core_tests | grep -E 'ARM aarch64'
+            ctest --preset aarch64-core --output-on-failure
+          "
+
   lint:
     needs: [image, cpp]
     if: ${{ always() && needs.image.result == 'success' && !cancelled() }}
@@ -114,6 +178,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
 
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -143,6 +212,8 @@ jobs:
             python3 scripts/check-no-ros-in-core
             python3 scripts/check-licenses
             python3 scripts/check-no-evo-import
+            python3 scripts/check-no-x86-intrinsics
+            python3 scripts/check-core-only-lock
             ./scripts/ci-conan-prepare
             conan install . \
               --profile:all=conan/profiles/gcc \
@@ -163,74 +234,110 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      RUSTUP_HOME: /root/.rustup
-      CARGO_HOME: /root/.cargo
-      PATH: /root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-    container:
-      image: ${{ needs.image.outputs.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      options: --user 0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          docker pull "${IMAGE}"
 
       - name: Cache cargo
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            /root/.cargo/registry
-            /root/.cargo/git
-            /root/.cargo/bin
+            .ci-cargo/registry
+            .ci-cargo/git
+            .ci-cargo/bin
             kestrel_guard/target
           key: cargo-${{ hashFiles('kestrel_guard/Cargo.lock', 'kestrel_guard/deny.toml') }}
 
-      - name: cargo test
-        run: cargo test --manifest-path kestrel_guard/Cargo.toml --locked
-
-      - name: cargo clippy
-        run: cargo clippy --manifest-path kestrel_guard/Cargo.toml --locked -- -D warnings
-
-      - name: cargo deny
+      - name: cargo test, clippy, deny
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
         run: |
           set -euo pipefail
-          if ! command -v cargo-deny >/dev/null 2>&1; then
-            cargo install cargo-deny --locked
-          fi
-          cargo deny --manifest-path kestrel_guard/Cargo.toml check
+          chmod +x scripts/ci-in-image
+          # Same reason as the ROS job: a job-level container pulls before
+          # the disk cleanup and the runner runs out of space.
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            export PATH=\"/root/.cargo/bin:\${PATH}\"
+            export RUSTUP_HOME=/root/.rustup
+            export CARGO_HOME=/workspace/.ci-cargo
+            cargo test --manifest-path kestrel_guard/Cargo.toml --locked
+            cargo clippy --manifest-path kestrel_guard/Cargo.toml --locked -- -D warnings
+            if [ ! -x \"\${CARGO_HOME}/bin/cargo-deny\" ]; then
+              cargo install cargo-deny --locked
+            fi
+            cargo deny --manifest-path kestrel_guard/Cargo.toml check
+          "
 
   ros:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    container:
-      image: ${{ needs.image.outputs.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      options: --user 0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: colcon build and test
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
         run: |
           set -euo pipefail
-          # ROS setup scripts are not nounset-safe.
-          set +u
-          # shellcheck disable=SC1091
-          source /opt/ros/jazzy/setup.bash
-          set -u
-          colcon build --paths kestrel_msgs kestrel_ros kestrel_bringup
-          colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup \
-            --event-handlers console_direct+
-          colcon test-result --verbose
+          docker pull "${IMAGE}"
+
+      - name: colcon build and test
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image
+          # Pull happens on the host after the disk cleanup. A job-level
+          # container would pull before any step and fill the runner.
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            set +u
+            # shellcheck disable=SC1091
+            source /opt/ros/jazzy/setup.bash
+            set -u
+            colcon build --paths kestrel_msgs kestrel_ros kestrel_bringup
+            colcon test --paths kestrel_msgs kestrel_ros kestrel_bringup \
+              --event-handlers console_direct+
+            colcon test-result --verbose
+          "
 
   # Dataset tools and the evo wrapper. evo runs as a separate process. No ROS, no dataset download.
   python:

@@ -154,6 +154,25 @@ RUN chmod +x scripts/conan-export-recipes \
     && conan cache clean "*" --build --source --download --temp \
     && rm -rf /tmp/kestrel-conan /tmp/* /var/tmp/*
 
+# aarch64 cross toolchain and the core-only Conan graph (Eigen + Catch2).
+# After the x86 bake so that layer stays cacheable.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        g++-14-aarch64-linux-gnu \
+        qemu-user \
+        file \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /tmp/kestrel-conan-arm
+COPY conan/profiles/gcc ./conan/profiles/gcc
+COPY conan/profiles/aarch64-gcc ./conan/profiles/aarch64-gcc
+COPY conan/core-only ./conan/core-only
+RUN conan install ./conan/core-only \
+        --profile:build=conan/profiles/gcc \
+        --profile:host=conan/profiles/aarch64-gcc \
+        --lockfile=conan/core-only/conan.lock \
+        --build=missing \
+    && conan cache clean "*" --build --source --download --temp \
+    && rm -rf /tmp/kestrel-conan-arm /tmp/* /var/tmp/*
+
 COPY docker/entrypoint.sh /usr/local/bin/kestrel-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/kestrel-entrypoint.sh
 

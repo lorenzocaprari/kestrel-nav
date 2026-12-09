@@ -1,0 +1,22 @@
+# Host profile: aarch64-linux-gnu, GCC 14, C++23, Release.
+# Build profile is conan/profiles/gcc (x86_64). Packages are baked into the
+# GHCR image; CI installs with --build=never. Correctness only — do not
+# report timings from QEMU.
+
+[settings]
+os=Linux
+arch=armv8
+compiler=gcc
+compiler.version=14
+compiler.libcxx=libstdc++11
+compiler.cppstd=23
+build_type=Release
+
+[conf]
+tools.build:compiler_executables={'c': 'aarch64-linux-gnu-gcc-14', 'cpp': 'aarch64-linux-gnu-g++-14'}
+tools.cmake.cmaketoolchain:generator=Ninja
+tools.cmake.cmake_layout:build_folder_vars=["const.aarch64","settings.build_type"]
+
+[buildenv]
+CC=aarch64-linux-gnu-gcc-14
+CXX=aarch64-linux-gnu-g++-14

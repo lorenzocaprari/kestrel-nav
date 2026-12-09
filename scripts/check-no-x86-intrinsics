@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Fail if kestrel_core uses x86 SIMD intrinsics (ADR 0027)."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "kestrel_core"
+
+INCLUDE_RE = re.compile(
+    r"""\#\s*include\s*[<"](?:immintrin|xmmintrin|emmintrin|x86intrin)\.h[>"]"""
+)
+# _mm*, _mm256*, _mm512* — word boundary so a longer unrelated identifier does not hide a hit.
+NAME_RE = re.compile(r"\b_mm(?:256|512)?[A-Za-z0-9_]*")
+
+SOURCE_SUFFIXES = {".hpp", ".h", ".hh", ".cpp", ".cc", ".cxx", ".c"}
+
+
+def main() -> int:
+    if not CORE.is_dir():
+        print(f"error: missing {CORE}", file=sys.stderr)
+        return 2
+
+    failures: list[str] = []
+    for path in sorted(CORE.rglob("*")):
+        if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        rel = path.relative_to(ROOT)
+        if INCLUDE_RE.search(text):
+            failures.append(f"{rel}: x86 intrinsic header")
+        if NAME_RE.search(text):
+            failures.append(f"{rel}: x86 intrinsic identifier")
+
+    if failures:
+        print("no-x86-intrinsics check failed (ADR 0027):", file=sys.stderr)
+        for item in failures:
+            print(f"  {item}", file=sys.stderr)
+        return 1
+
+    print("no-x86-intrinsics: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
