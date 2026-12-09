@@ -43,7 +43,7 @@ std::string text_of(KeyframeId id)
 [[nodiscard]] constexpr std::uint64_t from_u8_bytes(std::array<std::uint8_t, 8> bytes) noexcept
 {
     std::uint64_t value = 0;
-    for (std::uint8_t byte : bytes)
+    for (std::uint8_t const byte : bytes)
     {
         value = (value << 8U) | byte;
     }
@@ -200,7 +200,7 @@ TEST_CASE("byte round trip uses uint8_t, not plain char", "[core][keyframe_id]")
 {
     // 0x80 as signed char is negative. Promoting that to uint64_t sign-extends
     // on every ABI; plain char would do the same only where char is signed.
-    constexpr signed char signed_high = static_cast<signed char>(0x80);
+    constexpr auto signed_high = static_cast<signed char>(0x80);
     static_assert(static_cast<std::uint64_t>(signed_high) != 0x80U);
     static_assert(std::uint64_t{static_cast<std::uint8_t>(signed_high)} == 0x80U);
 
