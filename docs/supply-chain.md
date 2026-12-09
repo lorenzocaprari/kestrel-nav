@@ -10,7 +10,7 @@ Artifacts stay on the workflow run for 90 days. They are not pushed to a registr
 |---|---|
 | `sbom/conan-root.cdx.json` | Conan 2.34 `cyclone_1.6` deployer on the root `conan.lock`, profile `gcc` |
 | `sbom/conan-core-only.cdx.json` | Same deployer on `conan/core-only/conan.lock`, same profile |
-| `sbom/image.cdx.json` | Syft on `ghcr.io/<owner>/kestrel-nav-dev:deps-<hash>` |
+| `sbom/image.cdx.json` | Syft v1.57.2 run inside the already-pulled dev image |
 | `sbom/repo.cdx.json` | Syft on the repository |
 | `sbom/grype-*.json` | Grype scan of each SBOM |
 | `sbom/summary.md` | Counts and the failing or warning lines |
@@ -19,7 +19,7 @@ Profiles share the root lockfile's recipe revisions, so one gcc graph is enough 
 
 Python (`kestrel_eval/uv.lock`) and Rust (`kestrel_guard/Cargo.lock`) are in the repository SBOM. Syft reads both lockfiles in one scan, and Grype already consumes that CycloneDX file, so there is no second SBOM tool.
 
-Syft is `anchore/sbom-action` v0.24.4 (Syft v1.57.2). Grype is `anchore/scan-action` v7.4.3 (Grype v0.122.1). Both actions are pinned by commit SHA.
+The repository SBOM uses `anchore/sbom-action` v0.24.4. The image SBOM uses the Syft v1.57.2 binary from `anchore/syft` pinned by digest, run inside the dev image so the runner does not store a second copy of it. Grype is `anchore/scan-action` v7.4.3 (Grype v0.122.1). The actions are pinned by commit SHA.
 
 Conan components carry name, version, and a `pkg:conan/...` purl. The deployer records the recipe revision on `bom-ref` (`?rrev=`). `scripts/conan-sbom` copies that revision onto the purl and a `conan:recipe_revision` property. License is included when the recipe declares one.
 

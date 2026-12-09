@@ -378,6 +378,11 @@ jobs:
       - name: Check vulnerability allow-list
         run: python3 scripts/check-vuln-allowlist security/vuln-allowlist.yaml
 
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
       - name: Log into ${{ env.REGISTRY }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -407,15 +412,27 @@ jobs:
           chmod +x scripts/ci-in-image scripts/conan-sbom
           ./scripts/ci-in-image "${IMAGE}" ./scripts/conan-sbom sbom
 
+      # Host `syft <image>` docker-saves a second full copy and fills the runner.
+      # Run the same Syft v1.57.2 binary inside the image that is already local.
       - name: Image CycloneDX SBOM
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ needs.image.outputs.image }}
-          format: cyclonedx-json@1.6
-          output-file: sbom/image.cdx.json
-          upload-artifact: false
-          upload-release-assets: false
-          dependency-snapshot: false
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          SYFT_IMAGE: anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+        run: |
+          set -euo pipefail
+          docker pull "${SYFT_IMAGE}"
+          cid="$(docker create "${SYFT_IMAGE}")"
+          docker cp "${cid}:/syft" /tmp/syft
+          docker rm "${cid}"
+          docker rmi "${SYFT_IMAGE}"
+          chmod +x /tmp/syft
+          mkdir -p sbom
+          docker run --rm --user 0 \
+            -v /tmp/syft:/syft:ro \
+            --entrypoint /syft \
+            "${IMAGE}" \
+            dir:/ --exclude '/syft' \
+            -o cyclonedx-json@1.6 > sbom/image.cdx.json
 
       - name: Python and Rust CycloneDX SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
