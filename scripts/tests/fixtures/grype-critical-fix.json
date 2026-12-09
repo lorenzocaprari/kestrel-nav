@@ -1,0 +1,12 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2024-0001",
+        "severity": "Critical",
+        "fix": {"versions": ["2.0.0"], "state": "fixed"}
+      },
+      "artifact": {"name": "libfoo", "version": "1.0.0"}
+    }
+  ]
+}

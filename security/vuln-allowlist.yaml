@@ -1,0 +1,3 @@
+# Accepted CVE findings. Each entry needs id, package, reason, owner, and
+# expires (YYYY-MM-DD, UTC). An expired entry fails scripts/check-vuln-allowlist.
+entries: []
