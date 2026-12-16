@@ -89,7 +89,7 @@ ctest --preset aarch64-core --output-on-failure
 
 `conan/core-only/conan.lock` must keep the same eigen and catch2 recipe revisions as the root `conan.lock`. `scripts/check-core-only-lock` fails CI if they drift.
 
-## CI (V0-5b)
+## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs:
 
@@ -118,7 +118,7 @@ cargo build --manifest-path kestrel_guard/Cargo.toml --release
 
 ## Pins
 
-See the roadmap `architecture/stack.md`. Local recipe pins:
+Local recipe pins:
 
 | Package | Version |
 |---|---|

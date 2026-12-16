@@ -1,4 +1,4 @@
-# cargo-deny config for kestrel_guard (V0-5). Allowed set matches architecture/stack.md.
+# cargo-deny config for kestrel_guard. The allowed licenses are listed under [licenses].
 
 [graph]
 all-features = true

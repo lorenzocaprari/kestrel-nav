@@ -1,10 +1,10 @@
-"""SITL stub launch: applies the multi-drone conventions. Real nodes land in later milestones.
+"""SITL stub launch: applies the multi-drone conventions. Real nodes are not wired in yet.
 
 Arguments:
   namespace     Drone namespace, ^d[1-9][0-9]*$ (default d1). Single-drone setups use d1.
   frame_prefix  TF frame prefix. Empty means "<namespace>/" (e.g. d1/ -> d1/map, d1/base_link).
   use_sim_time  Sim time end to end in SITL (default true).
-  world         Gazebo world name (stub until V1).
+  world         Gazebo world name.
 
 See docs/conventions.md.
 """
@@ -76,7 +76,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 "world",
                 default_value="warehouse",
-                description="Gazebo world name (stub until V1).",
+                description="Gazebo world name.",
             ),
             OpaqueFunction(function=_setup),
         ]

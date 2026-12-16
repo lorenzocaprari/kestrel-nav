@@ -1,6 +1,6 @@
 # Datasets
 
-Local download and conversion for EuRoC MAV and TUM-VI. The tools live in `kestrel_eval/datasets/` and need no ROS install. They write one MCAP per sequence so later replay (V1-8) and evaluation (V0-9) share an input format.
+Local download and conversion for EuRoC MAV and TUM-VI. The tools live in `kestrel_eval/datasets/` and need no ROS install. They write one MCAP per sequence so later replay and evaluation share an input format.
 
 The files themselves are not in git. We do not redistribute them.
 
@@ -54,7 +54,7 @@ Checksums are SHA-256 of the archive, not of a sequence folder. `sha256: null` m
 
 ## Topics
 
-Drone namespace `d1`. Stamps are the dataset's integer nanoseconds: `header.stamp` and the MCAP `log_time` / `publish_time` are that same value. There is no wall clock and no re-timing. For these files, `publish_time` equals `log_time` because a dataset has no separate arrival time (live recording is V1-11).
+Drone namespace `d1`. Stamps are the dataset's integer nanoseconds: `header.stamp` and the MCAP `log_time` / `publish_time` are that same value. There is no wall clock and no re-timing. For these files, `publish_time` equals `log_time` because a dataset has no separate arrival time (the same does not hold for live recording).
 
 | Topic | Type | `frame_id` | Source |
 |---|---|---|---|
@@ -91,4 +91,4 @@ uv sync --locked --project kestrel_eval
 uv run --project kestrel_eval pytest -q kestrel_eval/datasets/tests kestrel_eval/eval/tests
 ```
 
-The tests build a tiny ASL fixture and a synthetic room zip. They do not download EuRoC or TUM-VI. CI runs the same pytest job and does not cache a real subset (that is V1-9).
+The tests build a tiny ASL fixture and a synthetic room zip. They do not download EuRoC or TUM-VI. CI runs the same pytest job and does not cache a real subset.

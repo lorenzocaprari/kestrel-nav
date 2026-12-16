@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail on GPL/AGPL markers in first-party shipped sources (V0-5).
+"""Fail on GPL/AGPL markers in first-party shipped sources.
 
 evo and other GPL tools may be documented or invoked as separate processes;
 they must not appear as linked dependencies or copied source under kestrel_*.
