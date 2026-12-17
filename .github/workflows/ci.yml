@@ -168,6 +168,78 @@ jobs:
             ctest --preset aarch64-core --output-on-failure
           "
 
+  # One extra job: the `coverage` preset (GCC 14, --coverage) over the Catch2
+  # tests, summarised with gcov. Reporting only, no threshold (ADR 0026).
+  coverage:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          chmod +x scripts/ci-free-disk
+          ./scripts/ci-free-disk
+
+      - name: Log into ${{ env.REGISTRY }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull dependency image
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if docker pull "${IMAGE}"; then
+              exit 0
+            fi
+            echo "image not ready (attempt ${attempt}/30); waiting 20s"
+            sleep 20
+          done
+          exit 1
+
+      # The coverage preset reads build/Release/generators, so the install uses
+      # the `gcc` profile (Release deps, the baked graph). Only the consumer is
+      # built with --coverage; the preset sets build type Debug for it.
+      - name: Conan install, build with coverage, test, report
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/ci-in-image scripts/coverage-report
+          ./scripts/ci-in-image "${IMAGE}" "
+            set -euo pipefail
+            ./scripts/ci-conan-prepare
+            conan install . \
+              --profile:all=conan/profiles/gcc \
+              --lockfile=conan.lock \
+              --build=never \
+              --no-remote
+            cmake --preset coverage
+            cmake --build --preset coverage
+            ctest --preset coverage
+            python3 scripts/coverage-report --build-dir build/coverage --out coverage
+          "
+
+      - name: Coverage summary
+        run: cat coverage/summary.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 90
+          if-no-files-found: error
+
   lint:
     needs: [image, cpp]
     if: ${{ always() && needs.image.result == 'success' && !cancelled() }}
@@ -214,6 +286,7 @@ jobs:
             python3 scripts/check-no-evo-import
             python3 scripts/check-no-x86-intrinsics
             python3 scripts/check-core-only-lock
+            python3 scripts/check-requirements-trace
             ./scripts/ci-conan-prepare
             conan install . \
               --profile:all=conan/profiles/gcc \

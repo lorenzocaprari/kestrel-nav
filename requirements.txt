@@ -1,0 +1,25 @@
+# Kestrel Nav requirements.
+#
+# One requirement per line:
+#
+#   REQ-<AREA>-<n>: <statement> | tests: <tag>[, <tag>...]
+#
+# <AREA> is upper case letters and digits, <n> is a number, ids are never
+# reused. Each tag is a Catch2 tag written in square brackets, exactly as it
+# appears in a TEST_CASE tag string under kestrel_core/test or
+# kestrel_eval/test. Lines starting with # and blank lines are ignored.
+#
+# Check the trace with: python3 scripts/check-requirements-trace
+# See docs/assurance.md.
+
+# Keyframe identifiers (kestrel_core/include/kestrel/keyframe_id.hpp)
+REQ-KFID-1: A keyframe id packs a 16-bit drone id and a 48-bit sequence number as (drone << 48) | seq, and drone and seq are recovered unchanged from the packed value, including at the boundary values. | tests: [keyframe_id_pack]
+REQ-KFID-2: A sequence number that does not fit in 48 bits is rejected with SeqOutOfRange when packing or parsing; it is never truncated. | tests: [keyframe_id_overflow]
+REQ-KFID-3: A keyframe id formats as "d<drone>:kf<seq>" into a caller-supplied buffer, and a buffer that is too small yields BufferTooSmall instead of a partial write. | tests: [keyframe_id_format]
+REQ-KFID-4: Parsing accepts only the canonical text form, reports Malformed for anything else, and parse(format(id)) returns the original id. | tests: [keyframe_id_parse]
+REQ-KFID-5: Equality and ordering of keyframe ids follow the packed 64-bit value. | tests: [keyframe_id_order]
+REQ-KFID-6: Packing does not depend on host endianness or on the signedness of plain char. | tests: [keyframe_id_endianness]
+
+# Library versions
+REQ-CORE-1: kestrel::version() returns the kestrel_core version string. | tests: [core_version]
+REQ-EVAL-1: kestrel_eval::version() returns the kestrel_eval version string. | tests: [eval_version]
