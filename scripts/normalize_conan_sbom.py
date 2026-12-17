@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the Conan recipe revision onto each component purl (V0-11).
+"""Copy the Conan recipe revision onto each component purl.
 
 Conan 2.34's cyclone_1.6 deployer puts ``rrev`` on ``bom-ref`` and leaves
 ``purl`` as ``pkg:conan/<name>@<version>``. Licenses stay as the deployer

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CycloneDX 1.6 SBOMs for the root lockfile and the core-only lockfile (V0-11).
+# CycloneDX 1.6 SBOMs for the root lockfile and the core-only lockfile.
 # Uses Conan 2.34's cyclone_1.6 deployer. Profiles share recipe revisions;
 # the gcc profile is enough for both graphs.
 set -euo pipefail
