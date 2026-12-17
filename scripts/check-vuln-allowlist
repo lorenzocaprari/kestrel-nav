@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when security/vuln-allowlist.yaml is malformed or an entry is expired (V0-11)."""
+"""Fail when security/vuln-allowlist.yaml is malformed or an entry is expired."""
 
 from __future__ import annotations
 

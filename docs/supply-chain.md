@@ -1,4 +1,4 @@
-# Supply chain (V0-11)
+# Supply chain
 
 Every CI run produces CycloneDX SBOMs and a CVE report once the dev image exists. The `supply-chain` job needs that image and runs beside the test jobs. A finding in the image does not change test results. The job still fails the workflow on a Critical finding that has a fix.
 
@@ -64,7 +64,7 @@ A major bump of a pinned dependency needs an ADR.
 
 Dependabot version-update config is not in this repo, so it does not open a second set of version PRs. Leave the GitHub dependency graph and Dependabot alerts enabled.
 
-Review a Renovate pull request like any other change. Read the changelog. When a Conan pin moves, regenerate `conan.lock` and, if Eigen or Catch2 moved, `conan/core-only/conan.lock` inside the dev image before merging. Majors that change a `stack.md` pin wait for an ADR.
+Review a Renovate pull request like any other change. Read the changelog. When a Conan pin moves, regenerate `conan.lock` and, if Eigen or Catch2 moved, `conan/core-only/conan.lock` inside the dev image before merging. Major bumps wait for an ADR.
 
 ## Required check
 
@@ -72,4 +72,4 @@ After this job has run on the repository, add `supply-chain` as a required statu
 
 ## Out of scope
 
-The Cyber Resilience Act vulnerability-handling process (disclosure and reporting deadlines) is not part of V0-11. It arrives later. Signing, attestation, and publishing SBOMs are also later. `scripts/check-licenses` is unchanged.
+The Cyber Resilience Act vulnerability-handling process (disclosure and reporting deadlines) is not covered here. It arrives later. Signing, attestation, and publishing SBOMs are also later. `scripts/check-licenses` is unchanged.
