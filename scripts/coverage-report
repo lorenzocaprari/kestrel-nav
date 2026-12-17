@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Summarise gcov coverage for kestrel_core and kestrel_eval (ADR 0026).
+
+Run the tests of a build made with `cmake --preset coverage` first, then:
+
+    python3 scripts/coverage-report --build-dir build/coverage --out coverage
+
+Needs only gcov (gcov-14 for GCC 14); no gcovr or lcov. Writes
+<out>/summary.md and <out>/coverage.json and prints the markdown to stdout.
+There is no threshold: the exit code never depends on a coverage value.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_INCLUDE = ("kestrel_core", "kestrel_eval")
+SOURCE_SUFFIXES = {".cpp", ".cc", ".cxx", ".hpp", ".h", ".hh"}
+
+
+@dataclass
+class FileCov:
+    # line number -> best execution count seen in any translation unit
+    lines: dict[int, int] = field(default_factory=dict)
+    # line number -> per-branch "taken in any translation unit" flags
+    branches: dict[int, list[bool]] = field(default_factory=dict)
+
+    def line_totals(self) -> tuple[int, int]:
+        return sum(1 for c in self.lines.values() if c > 0), len(self.lines)
+
+    def branch_totals(self) -> tuple[int, int]:
+        hit = sum(sum(flags) for flags in self.branches.values())
+        total = sum(len(flags) for flags in self.branches.values())
+        return hit, total
+
+
+def find_gcov(explicit: str | None) -> str:
+    for name in ([explicit] if explicit else ["gcov-14", "gcov"]):
+        if name and shutil.which(name):
+            return name
+    raise SystemExit("error: gcov not found (looked for gcov-14, gcov)")
+
+
+def run_gcov(gcov: str, gcda: Path, cwd: Path) -> list[dict]:
+    """Run gcov on one .gcda file and return its JSON documents."""
+    proc = subprocess.run(
+        [gcov, "--json-format", "--stdout", "--branch-probabilities", str(gcda)],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        print(f"warning: gcov failed on {gcda}: {proc.stderr.strip()}", file=sys.stderr)
+        return []
+    docs: list[dict] = []
+    decoder = json.JSONDecoder()
+    text = proc.stdout
+    pos = 0
+    while pos < len(text):
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        if pos >= len(text):
+            break
+        try:
+            doc, pos = decoder.raw_decode(text, pos)
+        except json.JSONDecodeError:
+            print(f"warning: unparsable gcov output for {gcda}", file=sys.stderr)
+            break
+        docs.append(doc)
+    return docs
+
+
+def wanted(path: Path, root: Path, include: list[str]) -> str | None:
+    """Return the repo-relative path if the file should be reported."""
+    try:
+        rel = path.resolve().relative_to(root)
+    except ValueError:
+        return None  # system or third-party header
+    parts = rel.parts
+    if not parts or parts[0] not in include:
+        return None
+    if "test" in parts[1:-1] or path.suffix not in SOURCE_SUFFIXES:
+        return None
+    return rel.as_posix()
+
+
+def collect(build_dir: Path, root: Path, include: list[str], gcov: str) -> dict[str, FileCov]:
+    result: dict[str, FileCov] = {}
+    gcda_files = sorted(build_dir.rglob("*.gcda"))
+    if not gcda_files:
+        raise SystemExit(f"error: no .gcda files under {build_dir}; did the tests run?")
+    for gcda in gcda_files:
+        for doc in run_gcov(gcov, gcda, build_dir):
+            cwd = Path(doc.get("current_working_directory", build_dir))
+            for entry in doc.get("files", []):
+                src = Path(entry["file"])
+                if not src.is_absolute():
+                    src = Path(os.path.normpath(cwd / src))
+                rel = wanted(src, root, include)
+                if rel is None:
+                    continue
+                cov = result.setdefault(rel, FileCov())
+                for line in entry.get("lines", []):
+                    number = int(line["line_number"])
+                    count = int(line.get("count", 0))
+                    cov.lines[number] = max(cov.lines.get(number, 0), count)
+                    # Exception edges are noise for a no-exceptions code base.
+                    flags = [
+                        int(b.get("count", 0)) > 0
+                        for b in line.get("branches", [])
+                        if not b.get("throw", False)
+                    ]
+                    if flags:
+                        old = cov.branches.get(number, [])
+                        size = max(len(old), len(flags))
+                        old = old + [False] * (size - len(old))
+                        flags = flags + [False] * (size - len(flags))
+                        cov.branches[number] = [a or b for a, b in zip(old, flags)]
+    return result
+
+
+def pct(hit: int, total: int) -> str:
+    return "n/a" if total == 0 else f"{100.0 * hit / total:.1f}%"
+
+
+def render(files: dict[str, FileCov]) -> tuple[str, dict]:
+    rows: list[str] = []
+    data: dict = {"files": {}, "total": {}}
+    tl_hit = tl_tot = tb_hit = tb_tot = 0
+    for name in sorted(files):
+        lh, lt = files[name].line_totals()
+        bh, bt = files[name].branch_totals()
+        tl_hit, tl_tot, tb_hit, tb_tot = tl_hit + lh, tl_tot + lt, tb_hit + bh, tb_tot + bt
+        rows.append(f"| `{name}` | {lh}/{lt} | {pct(lh, lt)} | {bh}/{bt} | {pct(bh, bt)} |")
+        data["files"][name] = {
+            "lines_hit": lh, "lines_total": lt, "branches_hit": bh, "branches_total": bt,
+        }
+    rows.append(
+        f"| **Total** | {tl_hit}/{tl_tot} | {pct(tl_hit, tl_tot)} | "
+        f"{tb_hit}/{tb_tot} | {pct(tb_hit, tb_tot)} |"
+    )
+    data["total"] = {
+        "lines_hit": tl_hit, "lines_total": tl_tot,
+        "branches_hit": tb_hit, "branches_total": tb_tot,
+    }
+    md = [
+        "## Coverage (kestrel_core, kestrel_eval)",
+        "",
+        "| File | Lines | Line % | Branches | Branch % |",
+        "|---|---|---|---|---|",
+        *rows,
+        "",
+        "Tests and third-party or system headers are excluded. Exception edges are "
+        "excluded from branches. A header counts a line as covered if any test binary "
+        "executed it. There is no coverage threshold.",
+        "",
+    ]
+    return "\n".join(md), data
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--build-dir", type=Path, default=ROOT / "build" / "coverage")
+    ap.add_argument("--out", type=Path, default=ROOT / "coverage", help="output directory")
+    ap.add_argument("--root", type=Path, default=ROOT, help="repository root")
+    ap.add_argument("--include", action="append", help="top-level source dir to report")
+    ap.add_argument("--gcov", help="gcov executable (default: gcov-14, then gcov)")
+    args = ap.parse_args(argv)
+
+    root = args.root.resolve()
+    build_dir = args.build_dir.resolve()
+    if not build_dir.is_dir():
+        print(f"error: missing build dir {build_dir}", file=sys.stderr)
+        return 2
+
+    files = collect(build_dir, root, args.include or list(DEFAULT_INCLUDE), find_gcov(args.gcov))
+    markdown, data = render(files)
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
+    (args.out / "coverage.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(markdown)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

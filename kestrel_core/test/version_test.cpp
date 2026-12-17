@@ -4,7 +4,7 @@
 
 #include "kestrel/version.hpp"
 
-TEST_CASE("version is the V0 placeholder", "[core]")
+TEST_CASE("version is the V0 placeholder", "[core][core_version]")
 {
     REQUIRE(std::string_view{kestrel::version()} == "0.0.0");
 }

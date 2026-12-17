@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Trace requirements.txt to Catch2 test tags (ADR 0026).
+
+Fails on: malformed lines, duplicate ids, requirements without a test
+reference, and references to tags that no test declares. Test tags that no
+requirement references are listed for information only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_TEST_DIRS = ("kestrel_core/test", "kestrel_eval/test", "kestrel_ros/test")
+SOURCE_SUFFIXES = {".cpp", ".cc", ".cxx", ".hpp", ".h"}
+
+ID_RE = re.compile(r"REQ-[A-Z][A-Z0-9]*-[0-9]+")
+LINE_RE = re.compile(r"^(?P<id>\S+?):\s+(?P<text>.+?)\s*\|\s*tests:(?P<tests>.*)$")
+TAG_RE = re.compile(r"\[[A-Za-z0-9_][A-Za-z0-9_.\-]*\]")
+
+# Catch2 macros whose tag string is the second string literal. SCENARIO has
+# only a name and tags in the second literal as well.
+MACRO_RE = re.compile(r"\b(?:TEST_CASE|SCENARIO)\s*\(")
+STRING_RE = re.compile(r'\s*"((?:[^"\\]|\\.)*)"')
+
+
+@dataclass
+class Requirement:
+    rid: str
+    text: str
+    tags: list[str]
+    line: int
+
+
+@dataclass
+class Parsed:
+    reqs: list[Requirement] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+def parse_requirements(path: Path) -> Parsed:
+    out = Parsed()
+    seen: dict[str, int] = {}
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = LINE_RE.match(line)
+        if not m or not ID_RE.fullmatch(m.group("id")):
+            out.errors.append(f"{path.name}:{lineno}: malformed line: {line}")
+            continue
+        tags: list[str] = []
+        bad = False
+        items = [t.strip() for t in m.group("tests").split(",")]
+        for item in items:
+            if not item:
+                continue
+            if not TAG_RE.fullmatch(item):
+                out.errors.append(f"{path.name}:{lineno}: malformed test tag {item!r}")
+                bad = True
+            else:
+                tags.append(item.lower())
+        if bad:
+            continue
+        rid = m.group("id")
+        if rid in seen:
+            out.errors.append(f"{path.name}:{lineno}: duplicate id {rid} (first on line {seen[rid]})")
+            continue
+        seen[rid] = lineno
+        out.reqs.append(Requirement(rid, m.group("text"), tags, lineno))
+    return out
+
+
+def scan_tags(root: Path, test_dirs: list[str]) -> dict[str, set[str]]:
+    """Return {tag: {relative file, ...}} for every Catch2 test case tag."""
+    found: dict[str, set[str]] = {}
+    for rel in test_dirs:
+        base = root / rel
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for macro in MACRO_RE.finditer(text):
+                pos = macro.end()
+                literals: list[str] = []
+                for _ in range(2):
+                    sm = STRING_RE.match(text, pos)
+                    if not sm:
+                        break
+                    literals.append(sm.group(1))
+                    pos = sm.end()
+                    comma = re.compile(r"\s*,").match(text, pos)
+                    if not comma:
+                        break
+                    pos = comma.end()
+                if len(literals) < 2:
+                    continue
+                for tag in TAG_RE.findall(literals[1]):
+                    found.setdefault(tag.lower(), set()).add(str(path.relative_to(root)))
+    return found
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root", type=Path, default=ROOT, help="repository root")
+    ap.add_argument(
+        "--requirements", type=Path, default=None, help="default: <root>/requirements.txt"
+    )
+    ap.add_argument(
+        "--test-dir",
+        action="append",
+        default=None,
+        help="test directory relative to root (repeatable)",
+    )
+    args = ap.parse_args(argv)
+
+    root = args.root.resolve()
+    req_path = args.requirements or root / "requirements.txt"
+    if not req_path.is_file():
+        print(f"error: missing {req_path}", file=sys.stderr)
+        return 2
+
+    parsed = parse_requirements(req_path)
+    tags_found = scan_tags(root, args.test_dir or list(DEFAULT_TEST_DIRS))
+
+    errors = list(parsed.errors)
+    for req in parsed.reqs:
+        if not req.tags:
+            errors.append(f"{req.rid}: no test reference")
+            continue
+        for tag in req.tags:
+            if tag not in tags_found:
+                errors.append(f"{req.rid}: tag {tag} not found in any test")
+
+    referenced = {tag for req in parsed.reqs for tag in req.tags}
+    unreferenced = sorted(set(tags_found) - referenced)
+
+    if errors:
+        print("requirements trace check failed (ADR 0026):", file=sys.stderr)
+        for item in errors:
+            print(f"  {item}", file=sys.stderr)
+        if unreferenced:
+            print("info: test tags no requirement references: " + " ".join(unreferenced))
+        return 1
+
+    width = max((len(r.rid) for r in parsed.reqs), default=2)
+    print(f"{'id':<{width}}  tests")
+    for req in parsed.reqs:
+        print(f"{req.rid:<{width}}  {' '.join(req.tags)}")
+    if unreferenced:
+        print("info: test tags no requirement references: " + " ".join(unreferenced))
+    print(f"requirements-trace: ok ({len(parsed.reqs)} requirements)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

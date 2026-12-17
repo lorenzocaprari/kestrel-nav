@@ -52,7 +52,7 @@ std::string text_of(KeyframeId id)
 
 } // namespace
 
-TEST_CASE("pack and unpack round trip", "[core][keyframe_id]")
+TEST_CASE("pack and unpack round trip", "[core][keyframe_id][keyframe_id_pack]")
 {
     auto const id = KeyframeId::pack(1, 412);
     REQUIRE(id.has_value());
@@ -61,7 +61,7 @@ TEST_CASE("pack and unpack round trip", "[core][keyframe_id]")
     CHECK(KeyframeId::from_packed(id->packed()) == *id);
 }
 
-TEST_CASE("bit layout is (drone << 48) | seq", "[core][keyframe_id]")
+TEST_CASE("bit layout is (drone << 48) | seq", "[core][keyframe_id][keyframe_id_pack]")
 {
     auto const id = KeyframeId::pack(0x1234, 0xABCDEF012345);
     REQUIRE(id.has_value());
@@ -69,7 +69,7 @@ TEST_CASE("bit layout is (drone << 48) | seq", "[core][keyframe_id]")
     CHECK(KeyframeId::pack(1, 0).value().packed() == Two48);
 }
 
-TEST_CASE("boundary values", "[core][keyframe_id]")
+TEST_CASE("boundary values", "[core][keyframe_id][keyframe_id_pack]")
 {
     auto const id = KeyframeId::pack(0xFFFF, Two48 - 1U);
     REQUIRE(id.has_value());
@@ -83,7 +83,7 @@ TEST_CASE("boundary values", "[core][keyframe_id]")
     CHECK(*zero == KeyframeId{});
 }
 
-TEST_CASE("seq overflow is rejected, not truncated", "[core][keyframe_id]")
+TEST_CASE("seq overflow is rejected, not truncated", "[core][keyframe_id][keyframe_id_overflow]")
 {
     auto const over = KeyframeId::pack(1, Two48);
     REQUIRE_FALSE(over.has_value());
@@ -91,14 +91,14 @@ TEST_CASE("seq overflow is rejected, not truncated", "[core][keyframe_id]")
     CHECK_FALSE(KeyframeId::pack(1, UINT64_MAX).has_value());
 }
 
-TEST_CASE("every packed value is valid", "[core][keyframe_id]")
+TEST_CASE("every packed value is valid", "[core][keyframe_id][keyframe_id_pack]")
 {
     auto const id = KeyframeId::from_packed(UINT64_MAX);
     CHECK(id.drone() == 0xFFFF);
     CHECK(id.seq() == kestrel::KeyframeSeqMax);
 }
 
-TEST_CASE("usable in constant expressions", "[core][keyframe_id]")
+TEST_CASE("usable in constant expressions", "[core][keyframe_id][keyframe_id_pack]")
 {
     constexpr auto id = KeyframeId::from_packed((std::uint64_t{2} << 48U) | 7U);
     static_assert(id.drone() == 2);
@@ -107,7 +107,7 @@ TEST_CASE("usable in constant expressions", "[core][keyframe_id]")
     SUCCEED();
 }
 
-TEST_CASE("equality and ordering follow packed value", "[core][keyframe_id]")
+TEST_CASE("equality and ordering follow packed value", "[core][keyframe_id][keyframe_id_order]")
 {
     auto const a = KeyframeId::pack(1, 5).value();
     auto const b = KeyframeId::pack(1, 6).value();
@@ -120,7 +120,7 @@ TEST_CASE("equality and ordering follow packed value", "[core][keyframe_id]")
     CHECK(a <= a);
 }
 
-TEST_CASE("formatting", "[core][keyframe_id]")
+TEST_CASE("formatting", "[core][keyframe_id][keyframe_id_format]")
 {
     CHECK(text_of(KeyframeId::pack(1, 412).value()) == "d1:kf412");
     CHECK(text_of(KeyframeId{}) == "d0:kf0");
@@ -128,7 +128,8 @@ TEST_CASE("formatting", "[core][keyframe_id]")
     CHECK(text_of(KeyframeId::from_packed(UINT64_MAX)).size() == kestrel::KeyframeIdMaxTextSize);
 }
 
-TEST_CASE("formatting into a too-small buffer fails cleanly", "[core][keyframe_id]")
+TEST_CASE("formatting into a too-small buffer fails cleanly",
+          "[core][keyframe_id][keyframe_id_format]")
 {
     std::array<char, 7> small{};
     auto const r = kestrel::format_keyframe_id(KeyframeId::pack(1, 412).value(), small);
@@ -141,7 +142,7 @@ TEST_CASE("formatting into a too-small buffer fails cleanly", "[core][keyframe_i
     CHECK(*ok == 8);
 }
 
-TEST_CASE("parsing", "[core][keyframe_id]")
+TEST_CASE("parsing", "[core][keyframe_id][keyframe_id_parse]")
 {
     CHECK(kestrel::parse_keyframe_id("d1:kf412").value() == KeyframeId::pack(1, 412).value());
     CHECK(kestrel::parse_keyframe_id("d0:kf0").value() == KeyframeId{});
@@ -159,7 +160,8 @@ TEST_CASE("parsing", "[core][keyframe_id]")
     }
 }
 
-TEST_CASE("parsing rejects numbers that do not fit", "[core][keyframe_id]")
+TEST_CASE("parsing rejects numbers that do not fit",
+          "[core][keyframe_id][keyframe_id_parse][keyframe_id_overflow]")
 {
     constexpr std::array<std::string_view, 3> too_big{"d65536:kf1", "d1:kf281474976710656",
                                                       "d1:kf99999999999999999999999"};
@@ -172,7 +174,8 @@ TEST_CASE("parsing rejects numbers that do not fit", "[core][keyframe_id]")
     }
 }
 
-TEST_CASE("format then parse round trips", "[core][keyframe_id]")
+TEST_CASE("format then parse round trips",
+          "[core][keyframe_id][keyframe_id_parse][keyframe_id_format]")
 {
     constexpr std::array<std::uint64_t, 4> values{0, 1, (std::uint64_t{3} << 48U) | 99U,
                                                   UINT64_MAX};
@@ -183,7 +186,8 @@ TEST_CASE("format then parse round trips", "[core][keyframe_id]")
     }
 }
 
-TEST_CASE("packing is shifts, so it does not depend on host endianness", "[core][keyframe_id]")
+TEST_CASE("packing is shifts, so it does not depend on host endianness",
+          "[core][keyframe_id][keyframe_id_endianness]")
 {
     constexpr std::uint16_t drone = 0x80FF;
     constexpr std::uint64_t seq = 0x80ABCDEF0123ULL;
@@ -196,7 +200,8 @@ TEST_CASE("packing is shifts, so it does not depend on host endianness", "[core]
     CHECK(KeyframeId::from_packed(from_u8_bytes(to_u8_bytes(id->packed()))) == *id);
 }
 
-TEST_CASE("byte round trip uses uint8_t, not plain char", "[core][keyframe_id]")
+TEST_CASE("byte round trip uses uint8_t, not plain char",
+          "[core][keyframe_id][keyframe_id_endianness]")
 {
     // 0x80 as signed char is negative. Promoting that to uint64_t sign-extends
     // on every ABI; plain char would do the same only where char is signed.

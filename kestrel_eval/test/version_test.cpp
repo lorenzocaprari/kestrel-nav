@@ -4,7 +4,7 @@
 
 #include "kestrel_eval/version.hpp"
 
-TEST_CASE("eval version is the V0 placeholder", "[eval]")
+TEST_CASE("eval version is the V0 placeholder", "[eval][eval_version]")
 {
     REQUIRE(std::string_view{kestrel_eval::version()} == "0.0.0");
 }

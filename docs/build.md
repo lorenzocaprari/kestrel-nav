@@ -95,7 +95,8 @@ GitHub Actions (`.github/workflows/ci.yml`) pulls the pinned GHCR image and runs
 
 - C++: `gcc-debug` (ASan/UBSan) and `clang-tsan` via `conan build` + `--no-remote`
 - aarch64: core-only `conan install` (`--build=never`) then `cmake --preset aarch64-core` and `ctest` under QEMU. The job fails unless `file` reports `ARM aarch64` for `kestrel_core_tests`
-- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`, `scripts/check-no-evo-import`, `scripts/check-no-x86-intrinsics`, `scripts/check-core-only-lock`
+- Lint: `clang-format-18 --dry-run -Werror`, `clang-tidy-18` on a `gcc` build, `scripts/check-no-ros-in-core`, `scripts/check-licenses`, `scripts/check-no-evo-import`, `scripts/check-no-x86-intrinsics`, `scripts/check-core-only-lock`, `scripts/check-requirements-trace`
+- Coverage: the `coverage` preset (GCC 14) with tests, summarised by `scripts/coverage-report` into the job summary and a `coverage` artifact. Reporting only, no threshold. See [assurance.md](assurance.md), which also covers requirement traceability and the MISRA C++ subset
 - Rust: `cargo test`, `clippy -D warnings`, `cargo deny`
 - ROS: `colcon build/test --paths kestrel_msgs kestrel_ros kestrel_bringup`
 - Python: `uv sync --locked --project kestrel_eval` and pytest for dataset tools, the evo wrapper, and `scripts/tests` (no ROS install, no dataset download)
