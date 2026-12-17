@@ -1,0 +1,67 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "dependencyDashboard": true,
+  "automerge": false,
+  "schedule": ["before 6am on monday"],
+  "enabledManagers": ["conan", "dockerfile", "cargo", "pep621", "github-actions"],
+  "packageRules": [
+    {
+      "description": "architecture/stack.md in the private roadmap is the reference for pins. A major bump that moves one of those pins needs an ADR. Renovate never automerges. Dependabot version updates are not configured; the dependency graph and Dependabot alerts stay as they are.",
+      "matchManagers": ["conan", "dockerfile", "cargo", "pep621", "github-actions"],
+      "automerge": false
+    },
+    {
+      "description": "Group minor and patch Conan updates. Covers the root conanfile.py and conan/core-only/conanfile.py. Regenerate both lockfiles in the dev image when a pin moves.",
+      "matchManagers": ["conan"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "conan minor and patch",
+      "groupSlug": "conan-minor-patch",
+      "automerge": false
+    },
+    {
+      "description": "Pin Docker base images by digest, including ros:jazzy in docker/dev.Dockerfile.",
+      "matchManagers": ["dockerfile"],
+      "pinDigests": true,
+      "automerge": false
+    },
+    {
+      "description": "Group minor and patch Docker base updates.",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "docker minor and patch",
+      "groupSlug": "docker-minor-patch",
+      "automerge": false
+    },
+    {
+      "description": "Group minor and patch Cargo updates in kestrel_guard.",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "cargo minor and patch",
+      "groupSlug": "cargo-minor-patch",
+      "automerge": false
+    },
+    {
+      "description": "pep621 updates kestrel_eval/pyproject.toml and uv.lock.",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python minor and patch",
+      "groupSlug": "python-minor-patch",
+      "automerge": false
+    },
+    {
+      "description": "Keep GitHub Actions pinned by commit SHA.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true,
+      "automerge": false
+    },
+    {
+      "description": "Group minor and patch GitHub Actions updates.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "github-actions minor and patch",
+      "groupSlug": "github-actions-minor-patch",
+      "automerge": false
+    }
+  ]
+}
