@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. The ADRs in `docs/adr
 
 ## 1. What Kestrel Nav is
 
-Kestrel Nav is the open GPS-denied navigation layer for a PX4 quadrotor: stereo + IMU visual-inertial odometry, place recognition (DBoW3 baseline, learned MegaLoc as a measured upgrade), geometric verification and pose-graph optimization. It outputs a pose to PX4 EKF2 only through a separate Rust safety-guard process. Scope is civilian only: no weapons, targeting or military use. It runs the same way in Gazebo SITL and on a Jetson Orin Nano. A separate product (Kestrel SAR) consumes Kestrel Nav through `kestrel_msgs`; never add mission, detection or operator logic here.
+Kestrel Nav is the open GPS-denied navigation layer for a PX4 quadrotor: stereo + IMU visual-inertial odometry, place recognition (DBoW3 baseline, learned MegaLoc as a measured upgrade), geometric verification and pose-graph optimization. It outputs a pose to PX4 EKF2 only through a separate Rust safety-guard process. Scope is civilian only: no weapons, targeting or military use. It runs the same way in Gazebo SITL and on a Jetson Orin Nano. A downstream mission layer may consume Kestrel Nav through `kestrel_msgs`; never add mission, detection or operator logic here.
 
 ## 2. Layout
 
@@ -12,7 +12,7 @@ Kestrel Nav is the open GPS-denied navigation layer for a PX4 quadrotor: stereo 
 |---|---|---|
 | `kestrel_core/` | C++23 | **No ROS or PX4 includes or targets** (CI-enforced). All algorithms live here. |
 | `kestrel_ros/` | C++23 | Thin lifecycle composable nodes and the PX4 frame bridge. No algorithms. |
-| `kestrel_msgs/` | ROS IDL | Interfaces used by Kestrel SAR. Changing a field needs an ADR once the interfaces are frozen. |
+| `kestrel_msgs/` | ROS IDL | Interfaces used by downstream consumers. Changing a field needs an ADR once the interfaces are frozen. |
 | `kestrel_guard/` | Rust | Separate guard **process** (ADR 0021): safety checks, own PX4 link, MCAP writer. Built with Cargo. No `cxx`, no FFI. |
 | `kestrel_bringup/` | launch, YAML | Platform differences live only in `config/<platform>.yaml` and driver launch files. |
 | `kestrel_eval/` | C++/Python | `kestrel_replay`, evo CLI wrapper (separate process), ATE/RPE, MCAP retime tool, dataset converters. |

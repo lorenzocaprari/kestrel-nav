@@ -4,7 +4,7 @@ Status: **accepted** for the order: DBoW3 baseline first, MegaLoc as the measure
 
 ## Context
 
-The specs named EigenPlaces and MixVPR. MegaLoc reports state-of-the-art results on many VPR datasets, indoor and outdoor, and is released under MIT [cited, MegaLoc paper and Hugging Face model card]. It uses a DINOv2 ViT-B backbone with a large descriptor (8448-d is reported by third-party users who reduce it with PCA [cited, Netryx README]), which is heavy for an Orin Nano.
+Early designs named EigenPlaces and MixVPR. MegaLoc reports state-of-the-art results on many VPR datasets, indoor and outdoor, and is released under MIT [cited, MegaLoc paper and Hugging Face model card]. It uses a DINOv2 ViT-B backbone with a large descriptor (8448-d is reported by third-party users who reduce it with PCA [cited, Netryx README]), which is heavy for an Orin Nano.
 
 ## Decision
 

@@ -3,7 +3,7 @@
 Status: **proposed**
 ## Context
 
-The specs disagree (EventsExecutor vs `component_container_mt`; `unique_ptr` vs shared pointers; C++20/23 vs C++26). Executor behaviour also differs between ROS distros, and we will change distro (ADR 0003).
+Early designs disagreed (EventsExecutor vs `component_container_mt`; `unique_ptr` vs shared pointers; C++20/23 vs C++26). Executor behaviour also differs between ROS distros, and we will change distro (ADR 0003).
 
 ## Decision
 
@@ -12,7 +12,7 @@ The specs disagree (EventsExecutor vs `component_container_mt`; `unique_ptr` vs 
 - **Intra-process with `std::unique_ptr`** publishing for images (the zero-copy path).
 - Thread priorities and CPU affinity are configuration (`SCHED_FIFO`, isolated cores on the real drone), not code.
 - **C++23 baseline.** C++26 features only behind feature-test macros with a C++23 fallback. GCC or Clang version pinned in the container.
-- Style: Allman braces, 4-space indent, `clang-format` and `clang-tidy` enforced (from the first AGENTS.md).
+- Style: Allman braces, 4-space indent, `clang-format` and `clang-tidy` enforced.
 
 ## Consequences
 

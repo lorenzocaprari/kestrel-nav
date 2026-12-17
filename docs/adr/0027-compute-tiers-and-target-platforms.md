@@ -10,7 +10,7 @@ Where will the code run, which hardware is for development and which for flights
 
 | Target | Architecture | Used for |
 |---|---|---|
-| Jetson Orin (Nano Super, later NX) | 64-bit ARM Linux (`aarch64`, Cortex-A78AE [verify]); NEON; no SVE, no AVX-512 | companion computer: `kestrel_core`, `kestrel_guard`, detection |
+| Jetson Orin (Nano Super, later NX) | 64-bit ARM Linux (`aarch64`, Cortex-A78AE [verify]); NEON; no SVE, no AVX-512 | companion computer: `kestrel_core`, `kestrel_guard`, onboard perception |
 | STM32 class MCU (later stage) | ARM Cortex-M, RTOS or bare metal | master clock, sensor sync, guard checks |
 | Laptop | x86-64 | development, SITL, CI only |
 
@@ -23,8 +23,8 @@ Where will the code run, which hardware is for development and which for flights
 | Tier | Board | Role |
 |---|---|---|
 | Development and proof | Jetson Orin Nano Super | If Kestrel runs well here, it runs on anything above it. |
-| More compute | Jetson Orin NX 16 GB | Same JetPack and form factor [verify carrier compatibility]; headroom for VIO and mapping, thermal and RGB person detection with TensorRT, H.265 encoding and loop closure at once. |
-| Heavy-lift airframes only | Jetson AGX Orin | Heavier and hungrier; flight time usually matters more than compute for search-and-rescue flights. |
+| More compute | Jetson Orin NX 16 GB | Same JetPack and form factor [verify carrier compatibility]; headroom for VIO and mapping, onboard perception workloads with TensorRT, H.265 encoding and loop closure at once. |
+| Heavy-lift airframes only | Jetson AGX Orin | Heavier and hungrier; flight time usually matters more than compute for small drones. |
 | Not planned | Jetson Thor | Built for humanoids and robots; too power-hungry for most drones today [verify]. |
 
 - **Compute buys optional features, never correctness.** The core keeps a compute budget per tier.

@@ -4,7 +4,7 @@ Status: **proposed**.
 
 ## Context
 
-- Both specs want `rmw_zenoh` and also the Micro XRCE-DDS agent. The agent publishes PX4 topics into DDS; nodes using `rmw_zenoh` don't see DDS traffic, so the two don't combine directly. A user on the PX4 forum reports PX4 topics not flowing through `zenoh-bridge-ros2dds` (type hash and QoS issues) [cited, discuss.px4.io].
+- Early designs wanted `rmw_zenoh` and also the Micro XRCE-DDS agent. The agent publishes PX4 topics into DDS; nodes using `rmw_zenoh` don't see DDS traffic, so the two don't combine directly. A user on the PX4 forum reports PX4 topics not flowing through `zenoh-bridge-ros2dds` (type hash and QoS issues) [cited, discuss.px4.io].
 - PX4 supports two middleware options to ROS 2: uXRCE-DDS and Zenoh [cited, docs.px4.io]. PX4's Zenoh client (zenoh-pico) talks to `rmw_zenohd` directly, and the SITL builds include both clients; setting `ZENOH_ENABLE=1` enables Zenoh and stops the uXRCE-DDS client in simulation [cited, docs.px4.io Zenoh page]. The Zenoh client is marked **experimental** [cited, same page].
 
 ## Options

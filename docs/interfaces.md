@@ -6,7 +6,7 @@ Field names are proposals until the interfaces are frozen.
 
 - Every drone runs under a namespace: `/d1/...`, `/d2/...`. Single-drone setups still use `/d1`.
 - TF frames are prefixed: `d1/map`, `d1/odom`, `d1/base_link`, `d1/camera_optical`, `d1/imu`. A shared `world` frame exists once maps are merged or GPS anchors them.
-- Keyframe and detection ids are global: `{uint16 drone, uint48 seq}` packed in a `uint64`, printed as `d1:kf412`.
+- Keyframe ids are global: `{uint16 drone, uint48 seq}` packed in a `uint64`, printed as `d1:kf412`.
 - Time: the estimator uses one monotonic master timebase and never UTC; companions run chrony against one source (PTP on the real drone if the hardware allows it); UTC appears only as the MCAP `log_time` and on `/time/offset` ([ADR 0022](adr/0022-time-synchronisation.md)). MCAP field conventions ([ADR 0025](adr/0025-determinism-clocks-and-replay.md)): `header.stamp` = sensor (master) time, `publish_time` = arrival time, `log_time` = UTC. `kestrel_core` never reads a clock; `kestrel_ros` and the guard get time through an injected `Clock`.
 
 ## kestrel_msgs (proposed)

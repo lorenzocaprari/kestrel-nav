@@ -3,7 +3,7 @@
 Status: **proposed**
 ## Context
 
-The first AGENTS.md listed SuperPoint + LightGlue as a global descriptor. It is a local feature matcher. LightGlue is Apache-2.0 and ships weights for SuperPoint, DISK, ALIKED and SIFT; the original SuperPoint weights follow a restrictive license, while ALIKED is BSD-3 [cited, LightGlue README]. Glue Factory also provides an open SuperPoint version under Apache-2.0 [cited, glue-factory README].
+An early design listed SuperPoint + LightGlue as a global descriptor. It is a local feature matcher. LightGlue is Apache-2.0 and ships weights for SuperPoint, DISK, ALIKED and SIFT; the original SuperPoint weights follow a restrictive license, while ALIKED is BSD-3 [cited, LightGlue README]. Glue Factory also provides an open SuperPoint version under Apache-2.0 [cited, glue-factory README].
 
 ## Decision
 

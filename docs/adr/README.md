@@ -2,7 +2,7 @@
 
 | # | Title |
 |---|---|
-| 0001 | [Two layers: Kestrel Nav (navigation) and Kestrel SAR (mission)](0001-two-layers-kestrel-nav-and-kestrel-sar.md) |
+| 0001 | [Two layers: Kestrel Nav (navigation) and a downstream mission layer](0001-two-layers-navigation-and-mission.md) |
 | 0002 | [`kestrel_core` has no ROS dependency](0002-kestrel-core-without-ros.md) |
 | 0003 | [OS, ROS 2, Gazebo and toolchain baseline](0003-os-ros-gazebo-baseline.md) |
 | 0004 | [PX4 to ROS 2 link: Zenoh end to end, or uXRCE-DDS](0004-px4-link-zenoh-or-xrce.md) |

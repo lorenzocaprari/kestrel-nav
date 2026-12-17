@@ -9,7 +9,7 @@ Can Kestrel be certified, and what is hard real-time for? A full certification i
 ## What gets certified in the EU
 
 - The EU does not certify software by itself. It approves the **drone and the operation**.
-- A search-and-rescue drone built on Kestrel would most likely fly in EASA's **specific category**, often beyond visual line of sight. The operation is approved through a **SORA** risk assessment that results in a **SAIL level from I to VI**. At higher SAIL levels the authority wants design-verification evidence, including for software [verify the exact requirements for the SAIL and category that apply].
+- A drone built on Kestrel that flies in safety-critical deployments, for example beyond visual line of sight, may need an operational risk assessment that sets an assurance level. At higher assurance levels the authority wants design-verification evidence, including for software [verify the exact requirements for the category and assurance level that apply].
 - Check every legal point with a lawyer or the authority.
 
 ## Decision: architecture for assurance

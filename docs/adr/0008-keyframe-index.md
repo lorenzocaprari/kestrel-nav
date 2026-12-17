@@ -4,7 +4,7 @@ Status: **proposed**. **Reopened:** DBoW3 comes first, and its index is not a fl
 
 ## Context
 
-The first AGENTS.md planned retrieval on "`nesso` Core". nesso is offline semantic log search; its text embedding, log parsing and index lifecycle don't fit a drone. What does fit is its SIMD cosine/L2 kernels (AVX2, NEON), since an image descriptor is a float vector like a text embedding.
+An early design planned retrieval on "`nesso` Core". nesso is offline semantic log search; its text embedding, log parsing and index lifecycle don't fit a drone. What does fit is its SIMD cosine/L2 kernels (AVX2, NEON), since an image descriptor is a float vector like a text embedding.
 
 ## Decision
 

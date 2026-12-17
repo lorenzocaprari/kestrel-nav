@@ -4,7 +4,7 @@ Status: **accepted**: the core stays ROS-free, ROS 2 Jazzy is the integration la
 
 ## Context
 
-Both specs put the algorithms inside ROS 2 nodes. That makes unit tests slow, ties real-time rules to the ROS executor, and blocks reuse in non-ROS stacks.
+Early designs put the algorithms inside ROS 2 nodes. That makes unit tests slow, ties real-time rules to the ROS executor, and blocks reuse in non-ROS stacks.
 
 ## Decision
 
