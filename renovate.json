@@ -7,7 +7,7 @@
   "enabledManagers": ["conan", "dockerfile", "cargo", "pep621", "github-actions"],
   "packageRules": [
     {
-      "description": "architecture/stack.md in the private roadmap is the reference for pins. A major bump that moves one of those pins needs an ADR. Renovate never automerges. Dependabot version updates are not configured; the dependency graph and Dependabot alerts stay as they are.",
+      "description": "A major bump of a pinned dependency needs an ADR. Renovate never automerges. Dependabot version updates are not configured; the dependency graph and Dependabot alerts stay as they are.",
       "matchManagers": ["conan", "dockerfile", "cargo", "pep621", "github-actions"],
       "automerge": false
     },
