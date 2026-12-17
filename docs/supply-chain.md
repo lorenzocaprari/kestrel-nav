@@ -60,7 +60,7 @@ entries:
 
 Managers: Conan (root `conanfile.py` and `conan/core-only/conanfile.py`), Dockerfile base images, Cargo, PEP 621 / uv (`kestrel_eval/pyproject.toml` and `uv.lock`), and GitHub Actions. Dockerfile updates pin `ros:jazzy` by digest. Actions stay pinned by commit SHA. Minor and patch updates are grouped per ecosystem. Nothing is automerged. The schedule is weekly (before 06:00 UTC on Monday) and the dependency dashboard is on.
 
-Pins in the private roadmap `architecture/stack.md` are the reference. A major bump that moves one of those pins needs an ADR.
+A major bump of a pinned dependency needs an ADR.
 
 Dependabot version-update config is not in this repo, so it does not open a second set of version PRs. Leave the GitHub dependency graph and Dependabot alerts enabled.
 
